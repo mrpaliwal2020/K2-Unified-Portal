@@ -159,8 +159,10 @@ const useAuth = () => {
             replace: true,
             state: { mobileNumber: profileData.mobileNumber },
           });
+          return { success: true };
         }
-        return { success: true };
+        setError("Profile ban gaya, par load nahi hua. Dobara login karein.");
+        return { success: false };
       } else {
         setError(result.error);
         return { success: false };

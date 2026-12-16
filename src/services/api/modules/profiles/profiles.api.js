@@ -64,12 +64,16 @@ export const createProfile = async (profileData) => {
       error: data?.message || "Profile create nahi hua",
     };
   } catch (error) {
+    // apiClient interceptor ApiFailure deta hai (axios error nahi), isliye
+    // backend ka message/fieldErrors yahin se padhte hain.
+    const fieldErrors = Object.entries(error?.fieldErrors || {})
+      .map(([field, msg]) => `${field}: ${msg}`)
+      .join(", ");
     return {
       success: false,
-      error:
-        error.response?.data?.message ||
-        error.userMessage ||
-        "Something went wrong",
+      error: fieldErrors
+        ? `${error.message} (${fieldErrors})`
+        : error?.message || "Something went wrong",
     };
   }
 };

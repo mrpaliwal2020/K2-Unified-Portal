@@ -60,6 +60,12 @@ const Register = () => {
   );
   const villageOptions = villageList.filter((i) => i.tehsil === form.tehsil);
 
+  // Mobile number OTP verify ke baad hi aata hai (location.state). Page refresh
+  // ya seedha URL kholne par ye khaali hota hai, to login par wapas bhejo.
+  useEffect(() => {
+    if (!mobile) navigate(ROUTES.LOGIN, { replace: true });
+  }, [mobile, navigate]);
+
   useEffect(() => {
     setLoadingSD(true);
     getStateDistrictList()
@@ -174,6 +180,19 @@ const Register = () => {
       setErrors(formErrors);
       return;
     }
+    // Backend (POST /k2uApi/profiles/create/) state, district, tehsil, village
+    // aur latitude/longitude sab required maangta hai.
+    const locationErrors = {};
+    if (!form.stateId) locationErrors.state = "State chuniye";
+    if (!form.districtId) locationErrors.district = "District chuniye";
+    if (!form.tehsilId) locationErrors.tehsil = "Tehsil chuniye";
+    if (!form.villageId) locationErrors.village = "Village chuniye";
+    else if (form.latitude === "" || form.latitude == null || form.longitude === "" || form.longitude == null)
+      locationErrors.village = "Is village ki location available nahi hai, doosra village chuniye";
+    if (Object.keys(locationErrors).length) {
+      setErrors(locationErrors);
+      return;
+    }
     await register({ ...form, mobileNumber: mobile });
   };
 
@@ -202,6 +221,7 @@ const Register = () => {
 
     const handleSelect = (opt) => {
       onSelect(opt);
+      setErrors((p) => ({ ...p, [field]: null }));
       setSearch(opt);
       setShowDrop(false);
     };
