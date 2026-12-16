@@ -13,6 +13,8 @@
 //   GET    /k2uApi/units/members/terfour-functions/?groupId=&unitId=         getUnitMemberTriFourProfiles
 //   GET    /k2uApi/units/groups/member-activities/?groupId=                  getUserGroups
 //   GET    /k2uApi/units/groups/my-units/?mobileNumber=&profileId=           getMyUnits
+//   GET    /k2uApi/units/nearby/?latitude=&longitude=&unitType=              getAllBusinessUnits
+//   GET    /k2uApi/units/of-user/?profileId=                                 getAllBusinessUnitsOfUser
 //   PATCH  /k2uApi/units/group-join-requests/                                updateGroupJoinRequest
 //   POST   /k2uApi/units/                                                    createUnitDetails
 //   PATCH  /k2uApi/units/{unitId}/                                           updateUnitDetails
@@ -40,6 +42,10 @@ export const UNITS_ENDPOINTS = {
   GROUP_MEMBER_ACTIVITIES: `${UNITS_BASE}groups/member-activities/`,
   MY_UNITS: `${UNITS_BASE}groups/my-units/`, // ?mobileNumber=&profileId=
   GROUP_JOIN_REQUESTS: `${UNITS_BASE}group-join-requests/`,
+
+  // Business unit listings (legacy businessUnit getAllBusinessUnits / OfUser)
+  NEARBY: `${UNITS_BASE}nearby/`, // ?latitude=&longitude=&unitType=
+  OF_USER: `${UNITS_BASE}of-user/`, // ?profileId=
 
   // Business unit CRUD
   CREATE: UNITS_BASE,

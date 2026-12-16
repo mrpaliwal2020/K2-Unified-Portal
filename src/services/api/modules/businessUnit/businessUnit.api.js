@@ -73,18 +73,7 @@ export const getFPODirectory = async ({
   }
 };
 
-// ─── Get All FPO Nearby ───────────────────────────────────────────────────────
-export const getAllBusinessUnits = async (latitude = "", longitude = "") => {
-  const result = await apiPost(
-    BUSINESS_UNIT_ENDPOINT,
-    BUSINESS_UNIT_OPS.GET_ALL_BUSINESSUNITS,
-    { latitude, longitude, unitType: "NA" },
-  );
-  if (!result.success) {
-    throw result.failure;
-  }
-  return result.data?.userlist || [];
-};
+// getAllBusinessUnits → units module (GET /k2uApi/units/nearby/)
 
 // ─── Get Farmer Land Info ─────────────────────────────────────────────────────
 export const getFarmerLandInfo = async (profileId) => {
@@ -249,19 +238,7 @@ export const getCropsInFarm = async (
   return [];
 };
 
-// ─── Get All Business Units Of User ──────────────────────────────────────────
-export const getAllBusinessUnitsOfUser = async (profileId) => {
-  const result = await apiPost(
-    BUSINESS_UNIT_ENDPOINT,
-    BUSINESS_UNIT_OPS.GET_ALL_BUSINESS_UNITS_OF_USER,
-    {
-      profileId,
-    },
-  );
-  if (result.success && result.data?.userlist?.length > 0)
-    return result.data.userlist;
-  return [];
-};
+// getAllBusinessUnitsOfUser → units module (GET /k2uApi/units/of-user/)
 
 // ─── Get Unit Summary ─────────────────────────────────────────────────────────
 export const getUnitSummary = async (unitCode, groupId, profileId) => {

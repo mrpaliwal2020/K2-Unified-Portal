@@ -14,7 +14,7 @@ export const BUSINESS_UNIT_OPS = {
   GET_UNIT_SUMMARY: "getUnitSummary",
   GET_FARMER_DETAILS: "getFarmerDetails",
   GET_CROPS_IN_FARM: "getCropsInFarm",
-  GET_ALL_BUSINESS_UNITS_OF_USER: "getAllBusinessUnitsOfUser",
-  GET_ALL_BUSINESSUNITS: "getAllBusinessUnits",
+  // getAllBusinessUnitsOfUser / getAllBusinessUnits → ab units module
+  // (GET /k2uApi/units/of-user/, GET /k2uApi/units/nearby/)
   GET_FPO_DIRECTORY: "getFPODirectory",
 };

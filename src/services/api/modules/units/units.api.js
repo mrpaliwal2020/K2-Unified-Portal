@@ -103,6 +103,53 @@ export const getMyUnits = async (profileId, mobileNumber) => {
   return Array.isArray(response.data) ? response.data : [];
 };
 
+// ─── Get All Business Units (nearby) ──────────────────────────────────────────
+// GET /k2uApi/units/nearby/?latitude=&longitude=&unitType=
+// Purane businessUnit `getAllBusinessUnits` (POST) ki jagah. Backend 500 km ke
+// andar ke units nearest-first deta hai. latitude/longitude required hain, isliye
+// profile me location na ho to wahi default centre bhejte hain jo backend
+// (units/constants.py DEFAULT_LATITUDE/LONGITUDE) legacy getGroup ke liye use karta hai.
+// unitType "NA" ya khaali = koi filter nahi.
+// Row: { unitId, unitCode, unitName, unitAddress, unitType, groupId, ownerProfileId,
+//        isActive, unitDetails: [{ photos, email, website, iconLink, contact }],
+//        mobileNumber, distanceKm }
+const DEFAULT_LATITUDE = 22.427441;
+const DEFAULT_LONGITUDE = 77.002949;
+
+const toCoordinate = (value, fallback) => {
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : fallback;
+};
+
+export const getAllBusinessUnits = async (
+  latitude = "",
+  longitude = "",
+  unitType = "NA",
+) => {
+  const params = {
+    latitude: toCoordinate(latitude, DEFAULT_LATITUDE),
+    longitude: toCoordinate(longitude, DEFAULT_LONGITUDE),
+  };
+  if (unitType && unitType !== "NA") params.unitType = unitType;
+
+  const { data } = await apiClient.get(UNITS_ENDPOINTS.NEARBY, { params });
+  const response = assertSuccessfulEnvelope(data, "getAllBusinessUnits");
+  return Array.isArray(response.data) ? response.data : [];
+};
+
+// ─── Get All Business Units Of User ──────────────────────────────────────────
+// GET /k2uApi/units/of-user/?profileId=
+// Purane businessUnit `getAllBusinessUnitsOfUser` (POST) ki jagah.
+// Row shape getMyUnits jaisa hi hai (sirf profileId se filter).
+export const getAllBusinessUnitsOfUser = async (profileId) => {
+  if (!profileId) return [];
+  const { data } = await apiClient.get(UNITS_ENDPOINTS.OF_USER, {
+    params: { profileId },
+  });
+  const response = assertSuccessfulEnvelope(data, "getAllBusinessUnitsOfUser");
+  return Array.isArray(response.data) ? response.data : [];
+};
+
 // ─── Get Unit Members ─────────────────────────────────────────────────────────
 // GET /k2uApi/units/members/?groupId=&unitId=
 // Purane groupManagement `getUnitMember` (POST, groupId + unitCode) ki jagah.
