@@ -16,6 +16,9 @@
 //   GET    /k2uApi/units/nearby/?latitude=&longitude=&unitType=              getAllBusinessUnits
 //   GET    /k2uApi/units/of-user/?profileId=                                 getAllBusinessUnitsOfUser
 //   PATCH  /k2uApi/units/group-join-requests/                                updateGroupJoinRequest
+//   GET    /k2uApi/units/?unitId=&groupId=                                   getUnitDetails
+//   GET    /k2uApi/units/summary/?groupId=&profileId=&unitId=                getUnitSummary
+//   GET    /k2uApi/units/livestock-summary/?groupId=&unitId=                 getUnitLivestockSummary
 //   POST   /k2uApi/units/                                                    createUnitDetails
 //   PATCH  /k2uApi/units/{unitId}/                                           updateUnitDetails
 //   DELETE /k2uApi/units/{unitId}/                                           deleteUnitDetails
@@ -47,7 +50,12 @@ export const UNITS_ENDPOINTS = {
   NEARBY: `${UNITS_BASE}nearby/`, // ?latitude=&longitude=&unitType=
   OF_USER: `${UNITS_BASE}of-user/`, // ?profileId=
 
+  // Business unit reports
+  SUMMARY: `${UNITS_BASE}summary/`, // ?groupId=&profileId=&unitId=
+  LIVESTOCK_SUMMARY: `${UNITS_BASE}livestock-summary/`, // ?groupId=&unitId=
+
   // Business unit CRUD
+  LIST: UNITS_BASE, // ?unitId=&groupId=  (getUnitDetails)
   CREATE: UNITS_BASE,
   DETAIL: (unitId) => `${UNITS_BASE}${unitId}/`,
 };

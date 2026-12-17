@@ -1,4 +1,4 @@
-import apiClient, { apiPost } from "../../client/apiClient";
+import apiClient from "../../client/apiClient";
 import {
   PROFILES_ENDPOINTS,
   LEGACY_PROFILE_ENDPOINT,
@@ -82,21 +82,7 @@ export const createProfile = async (profileData) => {
 // ─── LEGACY (purana manageProfile API) ────────────────────────────
 // ═══════════════════════════════════════════════════════════════════
 
-// ─── Get Unit Details ─────────────────────────────────────────────────────────
-export const getUnitDetails = async (unitCode, groupId) => {
-  const result = await apiPost(
-    LEGACY_PROFILE_ENDPOINT,
-    LEGACY_PROFILE_OPS.UNIT_DETAILS,
-    {
-      unitCode,
-      groupId,
-    },
-  );
-  if (result.success && result.data?.userList?.length > 0) {
-    return result.data.userList[0];
-  }
-  return null;
-};
+// getUnitDetails → units module (GET /k2uApi/units/?unitId=&groupId=)
 
 // ─── Create Record For Delete Account ─────────────────────────────────────────
 // OTP verify hone ke baad user delete button dabata hai to yeh call hoti hai.

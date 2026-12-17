@@ -111,9 +111,10 @@ const BusinessPlan = () => {
   const [activeYear, setActiveYear] = useState(0);
 
   useEffect(() => {
-    const unitCode = selectedUnit?.unitCode;
+    const unitId = selectedUnit?.unitId;
+    const groupId = selectedUnit?.groupId;
     const unitProfileId = selectedUnit?.unitProfileId;
-    if (!unitCode || !unitProfileId) {
+    if (!unitId || !groupId || !unitProfileId) {
       setError("Unit information not available.");
       setLoading(false);
       return;
@@ -124,7 +125,7 @@ const BusinessPlan = () => {
     setActiveSector("ALL");
     setActiveYear(0);
 
-    getAgriBusinessPlan(unitCode, unitProfileId).then((data) => {
+    getAgriBusinessPlan(unitId, groupId, unitProfileId).then((data) => {
       if (data) {
         setPlan(data);
       } else {
@@ -132,9 +133,13 @@ const BusinessPlan = () => {
       }
       setLoading(false);
     });
-  }, [selectedUnit?.unitCode, selectedUnit?.unitProfileId]);
+  }, [selectedUnit?.unitId, selectedUnit?.groupId, selectedUnit?.unitProfileId]);
 
   const assumptions = useMemo(() => {
+    // Naya API assumptions object deta hai; purana JSON string deta tha.
+    if (plan?.assumptions && typeof plan.assumptions === "object") {
+      return plan.assumptions;
+    }
     try {
       return JSON.parse(plan?.assumptions || "{}");
     } catch {

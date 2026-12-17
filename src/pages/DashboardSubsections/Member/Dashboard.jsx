@@ -107,7 +107,7 @@ const Dashboard = () => {
         demandAvailList,
         activities,
       ] = await Promise.all([
-        getUnitDetails(unitCode, groupId),
+        getUnitDetails(unitId, groupId, unitCode),
         getUnitMembers(groupId, unitId),
         getUnitItems(unitCode),
         getUnitSownAreaPerCropPerMember(unitId, groupId),

@@ -28,12 +28,16 @@ import {
   getProgram,
   getProgramEligibility,
   getFPODirectory,
+  getFPODirectoryFacets,
+  getRandomFPOs,
 } from "../../../services/api";
 
 // ─── LocalStorage cache (instant render on revisit; background refresh) ────
+// v2: naya compliance API — poori FPO list ki jagah sirf facets (total + counts)
+// aur ek chhota sample cache hota hai (49k rows localStorage me fit nahi hoti).
 const CACHE = {
-  FPO: "kk_elig_fpo_v1",
-  PROGRAMS: (state) => `kk_elig_programs_${state || "all"}_v1`,
+  FPO: "kk_elig_fpo_v2",
+  PROGRAMS: (state) => `kk_elig_programs_${state || "all"}_v2`,
   ELIGIBILITY: "kk_elig_eligibility_v1",
 };
 
@@ -604,8 +608,8 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [initError, setInitError] = useState(false);
 
-  // Sidebar data & filters
-  const [allFpos, setAllFpos] = useState([]);
+  // Sidebar data & filters — facets: { total, states, categories, statuses, sources }
+  const [facets, setFacets] = useState(null);
   const [initLoading, setInitLoading] = useState(true);
   const [filterType, setFilterType] = useState("All");
   const [filterStatus, setFilterStatus] = useState("All");
@@ -628,34 +632,33 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
 
   const toggleSec = (k) => setOpenSecs((p) => ({ ...p, [k]: !p[k] }));
 
-  // ── Fetch all FPOs once on mount — build categories, states, statuses, agencies + 10 random initial results ──
+  // ── 10 random FPOs (default view, jab koi filter na ho) ───────────────────
+  const facetsTotal = facets?.total;
+  const showRandomFpos = useCallback(async () => {
+    const sample = await getRandomFPOs(10, facetsTotal).catch(() => []);
+    setResults(sample);
+  }, [facetsTotal]);
+
+  // ── Facets once on mount — categories, states, statuses, agencies + 10 random initial results ──
   // Reads localStorage cache first for instant render, then refreshes in background.
   const fetchInitialData = useCallback(() => {
     setInitError(false);
 
     const cached = readCache(CACHE.FPO);
-    const hasCache = Array.isArray(cached) && cached.length > 0;
+    const hasCache = Boolean(cached?.facets?.total);
 
-    const applyData = (data, isInitial) => {
-      setAllFpos(data);
-      const countMap = {};
-      data.forEach((f) => {
-        if (f.category) countMap[f.category] = (countMap[f.category] || 0) + 1;
-      });
-      const sorted = Object.entries(countMap)
-        .sort((a, b) => b[1] - a[1])
-        .map(([type, count]) => ({ type, count }));
-      setAllCategories(sorted);
+    const applyData = (nextFacets, sample, isInitial) => {
+      setFacets(nextFacets);
+      setAllCategories(nextFacets.categories || []);
       // Only seed random results on initial load to avoid disrupting the user view on background refresh
       if (isInitial) {
-        const shuffled = [...data].sort(() => Math.random() - 0.5);
-        setResults(shuffled.slice(0, 10));
+        setResults(sample);
         setSearched(true);
       }
     };
 
     if (hasCache) {
-      applyData(cached, true);
+      applyData(cached.facets, cached.sample || [], true);
       setCategoriesLoading(false);
       setInitLoading(false);
     } else {
@@ -664,14 +667,20 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
     }
 
     // Background refresh — picks up newly added data without blocking UI
-    getFPODirectory({})
-      .then((data) => {
-        const arr = Array.isArray(data) ? data : [];
+    getFPODirectoryFacets()
+      .then(async (nextFacets) => {
+        const sample = hasCache
+          ? []
+          : await getRandomFPOs(10, nextFacets.total).catch(() => []);
         // Only cache non-empty data so a transient empty response doesn't wipe a good cache
-        if (arr.length > 0) writeCache(CACHE.FPO, arr);
-        // Always apply fresh API data (even empty) so UI reflects reality.
+        if (nextFacets.total > 0 && !nextFacets.partial) {
+          writeCache(CACHE.FPO, {
+            facets: nextFacets,
+            sample: sample.length ? sample : cached?.sample || [],
+          });
+        }
         // isInitial=!hasCache → results seeded only on first load (no cache).
-        applyData(arr, !hasCache);
+        applyData(nextFacets, sample, !hasCache);
         setCategoriesLoading(false);
         setInitLoading(false);
       })
@@ -687,16 +696,8 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
     fetchInitialData();
   }, [fetchInitialData]);
 
-  // ── States: built from full initial API data, sorted by count desc ─────────
-  const stateOpts = useMemo(() => {
-    const countMap = {};
-    allFpos.forEach((f) => {
-      if (f.state) countMap[f.state] = (countMap[f.state] || 0) + 1;
-    });
-    return Object.entries(countMap)
-      .sort((a, b) => b[1] - a[1])
-      .map(([state, count]) => ({ state, count }));
-  }, [allFpos]);
+  // ── States: server facets, sorted by count desc ───────────────────────────
+  const stateOpts = useMemo(() => facets?.states || [], [facets]);
 
   // Keep statesSetRef in sync for debounced search state matching
   useEffect(() => {
@@ -711,23 +712,14 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
     [allCategories],
   );
 
-  // ── Status options: derived from full API data ─────────────────────────────
-  const statusOpts = useMemo(() => {
-    const found = new Set();
-    allFpos.forEach((f) => {
-      if (f.status) found.add(f.status);
-    });
-    return ["All", ...Array.from(found).sort()];
-  }, [allFpos]);
+  // ── Status options: server facets (companyStatus) ──────────────────────────
+  const statusOpts = useMemo(
+    () => ["All", ...(facets?.statuses || [])],
+    [facets],
+  );
 
-  // ── Agency options: derived from full API data (source field) ──────────────
-  const agencyOpts = useMemo(() => {
-    const found = new Set();
-    allFpos.forEach((f) => {
-      if (f.source) found.add(f.source);
-    });
-    return Array.from(found).sort();
-  }, [allFpos]);
+  // ── Agency options: server facets (source field) ───────────────────────────
+  const agencyOpts = useMemo(() => facets?.sources || [], [facets]);
 
   // ── Unified API call with combined filter params ───────────────────────────
   const fetchWithFilters = useCallback(
@@ -736,10 +728,9 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
       setError("");
       setSearched(true);
 
-      // If all filters are default, show 10 random from full data
+      // If all filters are default, show 10 random FPOs
       if (type === "All" && status === "All" && !state) {
-        const shuffled = [...allFpos].sort(() => Math.random() - 0.5);
-        setResults(shuffled.slice(0, 10));
+        await showRandomFpos();
         return;
       }
 
@@ -762,7 +753,7 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
         setError(`No FPOs found for ${parts.join(", ")}.`);
       }
     },
-    [allFpos],
+    [showRandomFpos],
   );
 
   // Debounced API search triggered by sidebar search bar
@@ -771,8 +762,7 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
     if (q.length === 0) {
       if (!filterState && filterType === "All" && filterStatus === "All") {
         setError("");
-        const shuffled = [...allFpos].sort(() => Math.random() - 0.5);
-        setResults(shuffled.slice(0, 10));
+        showRandomFpos();
       }
       return;
     }
@@ -816,7 +806,7 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
     filterState,
     filterType,
     filterStatus,
-    allFpos,
+    showRandomFpos,
     stateOpts,
   ]);
 
@@ -884,9 +874,8 @@ const CheckTab = ({ savedFpos, onSave, userState = "" }) => {
     setSidebarSearch("");
     setCurrentPage(1);
     setError("");
-    // Show 10 random from full data
-    const shuffled = [...allFpos].sort(() => Math.random() - 0.5);
-    setResults(shuffled.slice(0, 10));
+    // Show 10 random FPOs
+    await showRandomFpos();
   };
 
   const isSaved = (fpo) => savedFpos.some((s) => s.cin === fpo.cin);
@@ -1625,15 +1614,13 @@ const Eligibility = () => {
 
   useEffect(() => {
     // Hydrate from localStorage cache for instant render on revisit
-    const cachedFpo = readCache(CACHE.FPO);
+    const cachedFacets = readCache(CACHE.FPO)?.facets;
     const cachedPrograms = readCache(CACHE.PROGRAMS(state));
     const cachedElig = readCache(CACHE.ELIGIBILITY);
 
-    if (Array.isArray(cachedFpo) && cachedFpo.length > 0) {
-      setTotalFpos(cachedFpo.length);
-      setTotalStates(
-        new Set(cachedFpo.map((f) => f.state).filter(Boolean)).size,
-      );
+    if (cachedFacets?.total > 0) {
+      setTotalFpos(cachedFacets.total);
+      setTotalStates(cachedFacets.states?.length || 0);
     }
     if (Array.isArray(cachedPrograms) && cachedPrograms.length > 0) {
       setPrograms(cachedPrograms);
@@ -1643,21 +1630,17 @@ const Eligibility = () => {
     }
 
     const hasCache =
-      Array.isArray(cachedFpo) &&
-      cachedFpo.length > 0 &&
+      cachedFacets?.total > 0 &&
       Array.isArray(cachedPrograms) &&
       cachedPrograms.length > 0;
     setStatsLoading(!hasCache);
 
     // Background refresh — keeps cache and stats in sync with API
-    Promise.all([getFPODirectory({}), getProgram(state, "en", "")])
-      .then(([fpoList, programList]) => {
-        if (Array.isArray(fpoList) && fpoList.length > 0) {
-          setTotalFpos(fpoList.length);
-          setTotalStates(
-            new Set(fpoList.map((f) => f.state).filter(Boolean)).size,
-          );
-          writeCache(CACHE.FPO, fpoList);
+    Promise.all([getFPODirectoryFacets(), getProgram(state, "en", "")])
+      .then(([fpoFacets, programList]) => {
+        if (fpoFacets?.total > 0) {
+          setTotalFpos(fpoFacets.total);
+          setTotalStates(fpoFacets.states.length);
         }
         if (Array.isArray(programList) && programList.length > 0) {
           setPrograms(programList);

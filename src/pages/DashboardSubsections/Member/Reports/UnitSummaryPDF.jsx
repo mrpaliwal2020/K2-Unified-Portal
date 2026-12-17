@@ -167,23 +167,28 @@ function openPrintWindow(html) {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 const UnitSummaryPDF = ({ c }) => {
-  const { selectedUnit } = useAuthStore();
+  const { selectedUnit, profile } = useAuthStore();
   const [status, setSt] = useState("loading");
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const load = async () => {
-      if (!selectedUnit?.unitCode || !selectedUnit?.groupId) {
+      // Naya API profileId required karta hai (unit owner ke functions ke liye).
+      const summaryProfileId =
+        selectedUnit?.unitProfileId ||
+        selectedUnit?.ownerProfileId ||
+        profile?.profileId;
+      if (!selectedUnit?.groupId || !summaryProfileId) {
         setSt("error");
         setError("Unit information not available.");
         return;
       }
       try {
         const data = await getUnitSummary(
-          selectedUnit.unitCode,
+          selectedUnit.unitId,
           selectedUnit.groupId,
-          selectedUnit.unitProfileId,
+          summaryProfileId,
         );
         if (data) {
           setSummary(data);
@@ -198,7 +203,7 @@ const UnitSummaryPDF = ({ c }) => {
       }
     };
     load();
-  }, [selectedUnit]);
+  }, [selectedUnit, profile?.profileId]);
 
   if (status === "loading") {
     return (

@@ -19,11 +19,11 @@ export const PROFILES_ENDPOINTS = {
 };
 
 // ─── LEGACY (purana manageProfile) ────────────────────────────────────────────
-// getUnitDetails / createRecordForDeleteAccount abhi bhi purane API par hain.
+// createRecordForDeleteAccount abhi bhi purane API par hai.
+// (getUnitDetails → units module: GET /k2uApi/units/?unitId=&groupId=)
 // Jab inke naye endpoints aayenge, tab yeh hata denge.
 export const LEGACY_PROFILE_ENDPOINT = `/k2kapi/manageProfile/`;
 
 export const LEGACY_PROFILE_OPS = {
-  UNIT_DETAILS: "getUnitDetails",
   CREATE_RECORD_FOR_DELETE_ACCOUNT: "createRecordForDeleteAccount",
 };

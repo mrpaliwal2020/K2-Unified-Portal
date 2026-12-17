@@ -48,12 +48,3 @@ export const FARMS_ENDPOINTS = {
   FARM_LIVESTOCK: `${FARMS_BASE}farm-livestock/`,
   FARM_LIVESTOCK_DETAIL: (id) => `${FARMS_BASE}farm-livestock/${id}/`,
 };
-
-// ─── LEGACY (purana myFarm) ───────────────────────────────────────────────────
-// getAgriBusinessPlan abhi bhi purane API par hai. Naya endpoint:
-// GET /k2uApi/units/agribusiness-plans/?unitId=&groupId=&unitProfileId=&planVersion=
-export const LEGACY_FARM_ENDPOINT = `/k2kapi/myFarm/`;
-
-export const LEGACY_FARM_OPS = {
-  GET_AGRI_BUSINESS_PLAN: "getAgriBusinessPlan",
-};

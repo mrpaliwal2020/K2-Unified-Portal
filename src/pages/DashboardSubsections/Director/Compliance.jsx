@@ -756,7 +756,7 @@ const Compliance = () => {
   const profileId = useAuthStore((state) => state.getProfileId());
   const selectedUnit = useAuthStore((state) => state.selectedUnit);
   const groupId = selectedUnit?.groupId || "";
-  const unitCode = selectedUnit?.unitCode || "";
+  const unitId = selectedUnit?.unitId || "";
   const unitProfileId = selectedUnit?.unitProfileId || profileId;
   const state = useAuthStore((state) => state.profile?.state) || "";
 
@@ -776,9 +776,9 @@ const Compliance = () => {
   const [enrolledGroups, setEnrolledGroups] = useState([]);
 
   useEffect(() => {
-    if (!profileId || !unitCode) return;
+    if (!profileId || !unitId) return;
     const fetchData = async () => {
-      const sum = await getDashboardSummary(unitProfileId, groupId, unitCode);
+      const sum = await getDashboardSummary(unitProfileId, groupId, unitId);
       if (sum) setSummary(sum);
 
       const progs = await getProgram(state, "en", "");
@@ -787,7 +787,7 @@ const Compliance = () => {
       const tasks = await getCalendarTasks(
         unitProfileId,
         groupId,
-        unitCode,
+        unitId,
         "",
         "",
         "",
@@ -797,7 +797,7 @@ const Compliance = () => {
       const notifs = await getNotifications(profileId, groupId, "false");
       if (notifs) setNotifications(notifs);
 
-      const docs = await getUserProgramDocument(profileId, groupId, unitCode);
+      const docs = await getUserProgramDocument(profileId, groupId, unitId);
       if (docs) setUserDocuments(docs);
 
       if (progs?.length > 0) {
@@ -809,7 +809,7 @@ const Compliance = () => {
       }
     };
     fetchData();
-  }, [profileId, groupId, unitCode, state]);
+  }, [profileId, groupId, unitId, state]);
 
   const fetchEligibility = async (programId) => {
     if (eligibilityData[programId]) return;

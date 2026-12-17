@@ -4,76 +4,10 @@ import {
   BUSINESS_UNIT_OPS,
 } from "./businessUnit.endpoints";
 
-// ─── Get FPO Directory ───────────────────────────────────────────────────────
-// In-flight request dedup: same params concurrently → share one promise.
-const _fpoInflight = new Map();
-
-export const getFPODirectory = async ({
-  cin = "",
-  companyName = "",
-  state = "",
-  category = "",
-  companyStatus = "",
-} = {}) => {
-  const key = JSON.stringify({ cin, companyName, state, category, companyStatus });
-  if (_fpoInflight.has(key)) return _fpoInflight.get(key);
-
-  const promise = (async () => {
-    const result = await apiPost(
-      BUSINESS_UNIT_ENDPOINT,
-      BUSINESS_UNIT_OPS.GET_FPO_DIRECTORY,
-      {
-        cin,
-        companyName,
-        state,
-        category,
-        companyStatus,
-      },
-    );
-    if (!result.success) {
-      throw result.failure;
-    }
-    if (result.success && result.data?.fpoList?.length > 0) {
-      return result.data.fpoList.map((f) => ({
-        cin: f.cin,
-        name: f.companyName,
-        state: f.state || "",
-        district: f.district || "",
-        status: f.companyStatus || "Unknown",
-        category: f.category || "",
-        crops: f.crops || "",
-        industry: f.industry || "",
-        authorizedCapital: parseFloat(f.authorizedCapital) || 0,
-        paidupCapital: parseFloat(f.paidupCapital) || 0,
-        registrationDate: f.registrationDate || "",
-        yearFounded: f.registrationDate
-          ? new Date(f.registrationDate).getFullYear()
-          : null,
-        roc: f.roc || "",
-        address: f.address || "",
-        pinCode: f.pinCode || "",
-        source: f.source || "",
-        phone: f.phone || "",
-        members: f.members || 0,
-        eligibleSchemesCount: f.eligibleSchemesCount || 0,
-        eligibleSchemes: f.eligibleSchemes || "",
-        complianceEventsCount: f.complianceEventsCount || 0,
-        nextCompliance: f.nextCompliance || "",
-        nextComplianceType: f.nextComplianceType || "",
-      }));
-    }
-    return [];
-  })();
-
-  _fpoInflight.set(key, promise);
-  try {
-    return await promise;
-  } finally {
-    _fpoInflight.delete(key);
-  }
-};
-
+// getFPODirectory → compliance module (GET /k2uApi/compliance/fpo-directory/)
 // getAllBusinessUnits → units module (GET /k2uApi/units/nearby/)
+// getUnitLivestockSummary → units module (GET /k2uApi/units/livestock-summary/)
+// getUnitSummary → units module (GET /k2uApi/units/summary/)
 
 // ─── Get Farmer Land Info ─────────────────────────────────────────────────────
 export const getFarmerLandInfo = async (profileId) => {
@@ -143,19 +77,6 @@ export const getFarmerBusiness = async (profileId) => {
   if (result.success && result.data?.userlist?.length > 0)
     return result.data.userlist;
   return [];
-};
-
-// ─── Get Unit Livestock Summary ───────────────────────────────────────────────
-export const getUnitLivestockSummary = async (unitCode, groupId) => {
-  const result = await apiPost(
-    BUSINESS_UNIT_ENDPOINT,
-    BUSINESS_UNIT_OPS.GET_UNIT_LIVESTOCK_SUMMARY,
-    {
-      user: { unitCode, groupId },
-    },
-  );
-  if (result.success) return result.data;
-  return null;
 };
 
 // ─── Get Unit Soil Report ─────────────────────────────────────────────────────
@@ -239,19 +160,3 @@ export const getCropsInFarm = async (
 };
 
 // getAllBusinessUnitsOfUser → units module (GET /k2uApi/units/of-user/)
-
-// ─── Get Unit Summary ─────────────────────────────────────────────────────────
-export const getUnitSummary = async (unitCode, groupId, profileId) => {
-  const result = await apiPost(
-    BUSINESS_UNIT_ENDPOINT,
-    BUSINESS_UNIT_OPS.GET_UNIT_SUMMARY,
-    {
-      unitCode,
-      groupId,
-      profileId,
-    },
-  );
-  if (result.success && result.data?.unitSummary)
-    return result.data.unitSummary;
-  return null;
-};

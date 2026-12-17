@@ -204,3 +204,104 @@ export const getUnitMemberTriFourProfiles = async (groupId, unitId) => {
     return [];
   }
 };
+
+// ─── Get Unit Details ─────────────────────────────────────────────────────────
+// GET /k2uApi/units/?unitId=&groupId=
+// Purane manageProfile `getUnitDetails` (POST, unitCode + groupId) ki jagah.
+// Backend unitCode se filter nahi karta — unitId na ho (purana selectedUnit) to
+// groupId ke saare units laakar unitCode se match karte hain.
+// Return legacy shape me ek unit (ya null): naye keys ke saath purane alias —
+//   addressText → unitAddress, legacyUnitType → unitType,
+//   unitStatus → isActive, contactMobile → mobileNumber,
+//   unitDetails hamesha array ([{ photos, iconLink, ... }]).
+const normalizeUnitDetails = (unit) => {
+  const details = unit.unitDetails;
+  return {
+    ...unit,
+    unitAddress: unit.unitAddress ?? unit.addressText ?? "",
+    unitType: unit.unitType ?? unit.legacyUnitType ?? "",
+    isActive:
+      unit.isActive ??
+      String(unit.unitStatus || "").toLowerCase() === "active",
+    mobileNumber: unit.mobileNumber ?? unit.contactMobile ?? "",
+    unitDetails: Array.isArray(details)
+      ? details
+      : details && Object.keys(details).length > 0
+        ? [details]
+        : [],
+  };
+};
+
+export const getUnitDetails = async (unitId, groupId, unitCode) => {
+  if (!unitId && !groupId) return null;
+  try {
+    const params = {};
+    if (unitId) params.unitId = unitId;
+    if (groupId) params.groupId = groupId;
+    const { data } = await apiClient.get(UNITS_ENDPOINTS.LIST, { params });
+    const rows = extractList(data);
+    const unit =
+      (unitId && rows.find((u) => String(u.unitId) === String(unitId))) ||
+      (unitCode && rows.find((u) => u.unitCode === unitCode)) ||
+      (unitId ? rows[0] : null);
+    return unit ? normalizeUnitDetails(unit) : null;
+  } catch {
+    return null;
+  }
+};
+
+// ─── Get Agri Business Plan ───────────────────────────────────────────────────
+// GET /k2uApi/units/agribusiness-plans/?unitId=&groupId=&unitProfileId=&planVersion=
+// Purane myFarm `getAgriBusinessPlan` (unitCode based) ki jagah. Charon required.
+// Unit ka apna plan na ho to backend default sample plan deta hai (isSample).
+// Return: pehla plan (+ isSample) ya null. assumptions/sectors/lines ab JSON
+// objects/arrays aate hain (string nahi).
+export const getAgriBusinessPlan = async (
+  unitId,
+  groupId,
+  unitProfileId,
+  planVersion = "1.0",
+) => {
+  if (!unitId || !groupId || !unitProfileId) return null;
+  try {
+    const { data } = await apiClient.get(UNITS_ENDPOINTS.AGRIBUSINESS_PLANS, {
+      params: { unitId, groupId, unitProfileId, planVersion },
+    });
+    const plan = data?.success ? data.data?.plans?.[0] : null;
+    return plan ? { ...plan, isSample: Boolean(data.data.isSample) } : null;
+  } catch {
+    return null;
+  }
+};
+
+// ─── Get Unit Livestock Summary ───────────────────────────────────────────────
+// GET /k2uApi/units/livestock-summary/?groupId=&unitId=
+// Purane businessUnit `getUnitLiveStockSummary` ki jagah. groupId required.
+// Row: { unitId, groupId, profileId, livestockType, breed, totalLivestockCount }
+export const getUnitLivestockSummary = async (groupId, unitId) => {
+  if (!groupId) return [];
+  try {
+    const params = { groupId };
+    if (unitId) params.unitId = unitId;
+    const { data } = await apiClient.get(UNITS_ENDPOINTS.LIVESTOCK_SUMMARY, {
+      params,
+    });
+    return extractList(data);
+  } catch {
+    return [];
+  }
+};
+
+// ─── Get Unit Summary ─────────────────────────────────────────────────────────
+// GET /k2uApi/units/summary/?groupId=&profileId=&unitId=
+// Purane businessUnit `getUnitSummary` (unitCode based) ki jagah.
+// groupId + profileId required, unitId optional. Legacy key names same hain
+// (header, about, Capability, commodityAndVillage, digitalInclusion, footer).
+export const getUnitSummary = async (unitId, groupId, profileId) => {
+  if (!groupId || !profileId) return null;
+  const params = { groupId, profileId };
+  if (unitId) params.unitId = unitId;
+  const { data } = await apiClient.get(UNITS_ENDPOINTS.SUMMARY, { params });
+  const response = assertSuccessfulEnvelope(data, "getUnitSummary");
+  return response.data || null;
+};

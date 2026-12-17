@@ -1,9 +1,5 @@
-import apiClient, { apiPost } from "../../client/apiClient";
-import {
-  FARMS_ENDPOINTS,
-  LEGACY_FARM_ENDPOINT,
-  LEGACY_FARM_OPS,
-} from "./farms.endpoints";
+import apiClient from "../../client/apiClient";
+import { FARMS_ENDPOINTS } from "./farms.endpoints";
 
 // ═══════════════════════════════════════════════════════════════════
 // ─── NEW farms API ────────────────────────────────────────────────
@@ -104,29 +100,4 @@ export const getFarmCrops = async (farmId, options = {}) => {
   }
 };
 
-// ═══════════════════════════════════════════════════════════════════
-// ─── LEGACY (purana myFarm API) ───────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════
-
-// ─── Get Agri Business Plan ───────────────────────────────────────────────────
-// TODO: GET /k2uApi/units/agribusiness-plans/ (units module) par move karna hai
-// jab BusinessPlain unitId/groupId pass karne lage.
-export const getAgriBusinessPlan = async (
-  unitCode,
-  unitProfileId,
-  planVersion = "1.0",
-) => {
-  const result = await apiPost(
-    LEGACY_FARM_ENDPOINT,
-    LEGACY_FARM_OPS.GET_AGRI_BUSINESS_PLAN,
-    {
-      unitCode,
-      unitProfileId,
-      planVersion,
-    },
-  );
-  if (result.success && result.data?.plans?.length > 0) {
-    return result.data.plans[0];
-  }
-  return null;
-};
+// getAgriBusinessPlan → units module (GET /k2uApi/units/agribusiness-plans/)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion as Motion } from "framer-motion";
 import {
   Search,
@@ -20,7 +20,7 @@ import { Button, Card } from "../components/ui";
 import { LANGUAGES } from "../config/constants";
 import { LOCALIZATION_DOMAINS } from "../core/localization/localizationDomains";
 import { useLocalizedDomain } from "../core/localization/useLocalizedDomain";
-import { getFPODirectory } from "../services/api";
+import { getFPODirectory, getFPODirectoryFacets } from "../services/api";
 
 const HOW_IT_WORKS = [
   {
@@ -385,7 +385,8 @@ const FPODirectory = () => {
   const [searchValue, setSearchValue] = useState("");
   const [selectedState, setSelectedState] = useState("");
 
-  const [allFpos, setAllFpos] = useState([]);
+  // Total + state counts server ke facets endpoint se (poori list ab nahi aati).
+  const [facets, setFacets] = useState({ total: 0, states: [] });
   const [initLoading, setInitLoading] = useState(true);
 
   const [results, setResults] = useState([]);
@@ -401,26 +402,15 @@ const FPODirectory = () => {
     currentPage * ITEMS_PER_PAGE,
   );
 
-  // Fetch all FPOs once to build state list + stats
+  // Total + states list (count desc) ek hi chhoti call se
   useEffect(() => {
-    getFPODirectory({})
-      .then((data) => {
-        setAllFpos(Array.isArray(data) ? data : []);
-        setInitLoading(false);
-      })
-      .catch(() => setInitLoading(false));
+    getFPODirectoryFacets()
+      .then((data) => setFacets(data))
+      .catch(() => {})
+      .finally(() => setInitLoading(false));
   }, []);
 
-  // States list with FPO count, sorted by count desc
-  const stateOpts = useMemo(() => {
-    const countMap = {};
-    allFpos.forEach((f) => {
-      if (f.state) countMap[f.state] = (countMap[f.state] || 0) + 1;
-    });
-    return Object.entries(countMap)
-      .sort((a, b) => b[1] - a[1])
-      .map(([state, count]) => ({ state, count }));
-  }, [allFpos]);
+  const stateOpts = facets.states;
 
   const getPlaceholder = () => {
     if (activeTab === "cin") return "e.g. U01120UP2022PTC170146";
@@ -457,7 +447,7 @@ const FPODirectory = () => {
 
   const STATS = [
     {
-      value: initLoading ? "..." : allFpos.length.toLocaleString(),
+      value: initLoading ? "..." : facets.total.toLocaleString(),
       label: t("fpo.stats.listed", "FPOs Listed"),
     },
     { value: "30+", label: t("fpo.stats.schemes", "Schemes Tracked") },
@@ -499,7 +489,7 @@ const FPODirectory = () => {
               <span className="w-2 h-2 rounded-full bg-green-400 shrink-0" />
               {initLoading
                 ? t("common.loading", "Loading...")
-                : `${allFpos.length.toLocaleString()} ${t("fpo.stats.listed", "FPOs listed")}`}{" "}
+                : `${facets.total.toLocaleString()} ${t("fpo.stats.listed", "FPOs listed")}`}{" "}
               &bull; {t("fpo.updated", "Updated 2026")}
             </span>
             <label className="rounded-full bg-black/25 px-3 py-1.5 text-sm text-white">

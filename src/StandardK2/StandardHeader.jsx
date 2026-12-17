@@ -184,8 +184,9 @@ const StandardHeader = ({
         setUnitLoading(true);
         try {
           const res = await getUnitDetails(
-            selectedUnit.unitCode,
+            selectedUnit.unitId,
             selectedUnit.groupId,
+            selectedUnit.unitCode,
           );
           if (res) setUnitData(res);
         } catch (error) {
@@ -196,7 +197,13 @@ const StandardHeader = ({
       }
     };
     fetchUnitDetails();
-  }, [unitBranding, isLoggedIn, profile?.profileId, selectedUnit?.unitCode]);
+  }, [
+    unitBranding,
+    isLoggedIn,
+    profile?.profileId,
+    selectedUnit?.unitCode,
+    selectedUnit?.unitId,
+  ]);
 
   const isAdmin = isAdminMobile(profile?.mobileNumber);
   const initials = getInitials(profile?.firstName, profile?.lastName);
