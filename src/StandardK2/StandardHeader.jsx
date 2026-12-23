@@ -65,7 +65,7 @@ const buildNavMenus = (isLoggedIn) => [
       { label: "Guides" },
       { label: "Glossary", path: ROUTES.STORE },
       { label: "Blog", path: ROUTES.BLOG },
-      { label: "Events" },
+      { label: "Events", path: ROUTES.SWADESHI_MELA },
       { label: "Docs" },
     ],
   },

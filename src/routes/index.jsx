@@ -12,6 +12,7 @@ const Blog3 = lazy(() => import("../StandardK2/Blog3"));
 const Blog4 = lazy(() => import("../StandardK2/Blog4"));
 const Blog5 = lazy(() => import("../StandardK2/Blog5"));
 const Blog6 = lazy(() => import("../StandardK2/Blog6"));
+const SwadeshiMela = lazy(() => import("../StandardK2/SwadeshiMela"));
 
 const EntryLoader = lazy(() => import("../services/api/Entry/EntryLoader"));
 const Login = lazy(() => import("../pages/Auth/Login"));
@@ -66,6 +67,15 @@ const AppRoutes = () => {
       <Route path={ROUTES.BLOG_4} element={<Blog4 />} />
       <Route path={ROUTES.BLOG_5} element={<Blog5 />} />
       <Route path={ROUTES.BLOG_6} element={<Blog6 />} />
+      <Route path={ROUTES.SWADESHI_MELA} element={<SwadeshiMela />} />
+      <Route
+        path={ROUTES.EVENTS}
+        element={<Navigate to={{ pathname: ROUTES.SWADESHI_MELA, search: window.location.search, hash: window.location.hash }} replace />}
+      />
+      <Route
+        path={ROUTES.MELA}
+        element={<Navigate to={{ pathname: ROUTES.SWADESHI_MELA, search: window.location.search, hash: window.location.hash }} replace />}
+      />
 
       <Route
         path={ROUTES.DASHBOARD}

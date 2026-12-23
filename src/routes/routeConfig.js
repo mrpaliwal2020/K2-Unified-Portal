@@ -34,6 +34,9 @@ export const ROUTES = {
   BLOG_4: "/blog/4",
   BLOG_5: "/blog/5",
   BLOG_6: "/blog/6",
+  EVENTS: "/events",
+  SWADESHI_MELA: "/events/swadeshi-mela",
+  MELA: "/mela", // purane share links (krishikutumb.com/mela) → SWADESHI_MELA
 };
 
 export const PUBLIC_ROUTES = [

@@ -20,7 +20,7 @@ const EntryLoader = () => {
           : ROUTES.DASHBOARD;
         navigate(dest, { replace: true });
       } else {
-        navigate(ROUTES.HOME, { replace: true });
+        navigate(ROUTES.SWADESHI_MELA, { replace: true });
       }
     }, 2800);
 
