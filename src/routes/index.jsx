@@ -68,6 +68,7 @@ const AppRoutes = () => {
       <Route path={ROUTES.BLOG_5} element={<Blog5 />} />
       <Route path={ROUTES.BLOG_6} element={<Blog6 />} />
       <Route path={ROUTES.SWADESHI_MELA} element={<SwadeshiMela />} />
+      <Route path={ROUTES.SWADESHI_MELA_REGISTER} element={<SwadeshiMela />} />
       <Route
         path={ROUTES.EVENTS}
         element={<Navigate to={{ pathname: ROUTES.SWADESHI_MELA, search: window.location.search, hash: window.location.hash }} replace />}
