@@ -32,18 +32,17 @@ import Footer from "../components/Common/Footer";
 import { VARIANTS, TRANSITIONS, PRESETS } from "../animations";
 import { Button, Card } from "../components/ui";
 import { cn } from "../utils/cn";
+import { createSwadeshiMelaRegistration } from "../services/api";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SETTINGS — mela se pehle yahan bharein
 // ═══════════════════════════════════════════════════════════════════════════
-// FORM_ENDPOINT: har registration JSON (POST) me yahan jayega — abhi formsubmit.co
-// ke through info@krishikutumb.com par email hota hai. Khaali ho to form WhatsApp
-// kholta hai (details likhi hui), visitor wahan "Send" dabata hai.
-// Yeh page khud kuch store nahi karta.
-const FORM_ENDPOINT = "https://formsubmit.co/ajax/info@krishikutumb.com";
+// Registration K2 server par jaata hai:
+// POST /k2uApi/references/swadeshi-mela/registrations/ (services/api/modules/events).
+// Server fail ho to visitor ko WhatsApp par bhejne ka option milta hai.
 const WHATSAPP = "916268645010";
-// Itne ms me email service jawab na de to error + WhatsApp option dikhao.
-const SEND_TIMEOUT_MS = 15000;
+// Itne ms me server jawab na de to error + WhatsApp option dikhao.
+const SEND_TIMEOUT_MS = 20000;
 const WHATSAPP_LABEL = "62686 45010";
 const SHARE_URL = "https://krishikutumb.com/events/swadeshi-mela";
 
@@ -332,6 +331,26 @@ const FIELDS = {
   cap: ["क्षमता", "Capacity", "क्षमता लिखें", "Enter the capacity"],
 };
 
+// Form field → backend key. name/phone top-level jaate hain, baaki formData me.
+const API_KEYS = {
+  name: "fullName",
+  phone: "mobileNumber",
+  firm: "companyOrFpo",
+  place: "villageAndDistrict",
+  crop: "commodity",
+  qty: "quantityQuintals",
+  when: "readyMonth",
+  deliver: "deliveryLocation",
+  need: "neededBy",
+  spec: "varietyGradeSpecification",
+  service: "service",
+  city: "locationAndDistrict",
+  cap: "capacity",
+};
+const FIELD_FOR_API_KEY = Object.fromEntries(
+  Object.entries(API_KEYS).map(([field, key]) => [key, field]),
+);
+
 const FIELD_SETS = {
   sell: ["name", "phone", "place", "crop", "qty", "when"],
   buy: ["firm", "name", "phone", "crop", "qty", "deliver", "need"],
@@ -478,6 +497,8 @@ const RegistrationForm = ({ pick, lang, source, t, onDone }) => {
   const [sending, setSending] = useState(false);
   // Fail hone par yahan WhatsApp link rehta hai (fallback ke liye).
   const [failed, setFailed] = useState(null);
+  // Server ki validation galtiyan: { fieldKey: "message" }.
+  const [serverErrors, setServerErrors] = useState({});
   const inputRefs = useRef({});
   const consentRef = useRef(null);
 
@@ -511,50 +532,41 @@ const RegistrationForm = ({ pick, lang, source, t, onDone }) => {
     ].join("\n");
     const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
 
-    if (!FORM_ENDPOINT) {
-      window.open(wa, "_blank", "noopener");
-      onDone(wa);
+    setSending(true);
+    setFailed(null);
+    setServerErrors({});
+    const result = await createSwadeshiMelaRegistration(
+      {
+        registrationType: pick,
+        fullName: data.name,
+        mobileNumber: data.phone,
+        formData: Object.fromEntries(
+          fields
+            .filter((k) => k !== "name" && k !== "phone")
+            .map((k) => [API_KEYS[k], data[k]]),
+        ),
+      },
+      { timeout: SEND_TIMEOUT_MS },
+    );
+    setSending(false);
+
+    if (result.success) {
+      onDone(null);
       return;
     }
 
-    setSending(true);
-    setFailed(null);
-    // Email service jawab na de to button hamesha atka na rahe.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-    try {
-      const res = await fetch(FORM_ENDPOINT, {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          _subject: `Swadeshi Mela registration: ${meta.title.en}`,
-          _template: "table",
-          _captcha: "false",
-          Registration: meta.title.en,
-          ...Object.fromEntries(fields.map((k) => [FIELDS[k][1], data[k]])),
-          "Consent to contact": "Yes",
-          Source: source,
-          Language: lang,
-          "Submitted at": new Date().toLocaleString("en-IN", {
-            timeZone: "Asia/Kolkata",
-          }),
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || String(json.success) !== "true") {
-        throw new Error(json.message || String(res.status));
-      }
-      onDone(null);
-    } catch {
-      setFailed(wa);
-    } finally {
-      clearTimeout(timer);
-      setSending(false);
+    // Jo galtiyan kisi field se judi hain, unhe usi field ke neeche dikhao.
+    const byField = {};
+    Object.entries(result.fieldErrors || {}).forEach(([key, msg]) => {
+      const field = FIELD_FOR_API_KEY[key];
+      if (field && fields.includes(field)) byField[field] = msg;
+    });
+    if (Object.keys(byField).length) {
+      setServerErrors(byField);
+      inputRefs.current[fields.find((k) => byField[k])]?.focus();
+      return;
     }
+    setFailed(wa);
   };
 
   return (
@@ -566,7 +578,8 @@ const RegistrationForm = ({ pick, lang, source, t, onDone }) => {
       {fields.map((k) => {
         const [lh, le, eh, ee] = FIELDS[k];
         const isPhone = k === "phone";
-        const bad = invalid(k);
+        const serverMsg = serverErrors[k];
+        const bad = invalid(k) || Boolean(serverMsg);
         return (
           <div key={k}>
             <label
@@ -586,9 +599,16 @@ const RegistrationForm = ({ pick, lang, source, t, onDone }) => {
               }
               maxLength={120}
               value={values[k]}
-              onChange={(e) =>
-                setValues((v) => ({ ...v, [k]: e.target.value }))
-              }
+              onChange={(e) => {
+                setValues((v) => ({ ...v, [k]: e.target.value }));
+                if (serverMsg) {
+                  setServerErrors((errs) => {
+                    const next = { ...errs };
+                    delete next[k];
+                    return next;
+                  });
+                }
+              }}
               aria-invalid={bad}
               aria-describedby={`mela-e-${k}`}
               className={cn(
@@ -603,7 +623,7 @@ const RegistrationForm = ({ pick, lang, source, t, onDone }) => {
                 role="alert"
                 className="mt-1 text-sm font-medium text-red-600"
               >
-                {lang === "hi" ? eh : ee}
+                {invalid(k) ? (lang === "hi" ? eh : ee) : serverMsg}
               </p>
             )}
           </div>
@@ -648,12 +668,9 @@ const RegistrationForm = ({ pick, lang, source, t, onDone }) => {
         whileTap={PRESETS.tap.scaleDown}
         className="w-full sm:w-auto inline-flex items-center justify-center gap-2"
       >
-        {!FORM_ENDPOINT && <MessageCircle className="w-4 h-4" />}
         {sending
           ? t({ hi: "भेजा जा रहा है…", en: "Sending…" })
-          : FORM_ENDPOINT
-            ? t({ hi: "पंजीकरण भेजें", en: "Send registration" })
-            : t({ hi: "WhatsApp पर भेजें", en: "Send on WhatsApp" })}
+          : t({ hi: "पंजीकरण भेजें", en: "Send registration" })}
       </Button>
 
       {failed && (

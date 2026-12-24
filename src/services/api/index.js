@@ -17,3 +17,4 @@ export * from "./modules/posts/posts.api";
 export * from "./modules/myBusiness/myBusiness.api";
 export * from "./modules/government/government.api";
 export * from "./modules/compliance/compliance.api";
+export * from "./modules/events/events.api";
