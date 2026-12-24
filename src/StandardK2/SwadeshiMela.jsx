@@ -48,10 +48,10 @@ const SHARE_URL = "https://krishikutumb.com/events/swadeshi-mela";
 
 // [ ] wale placeholders asli jaankari se badlein.
 const EVENT_INFO = {
-  place: { hi: "[मैदान, शहर]", en: "[Ground, city]" },
-  dates: { hi: "[तारीख]", en: "[Dates]" },
-  hours: { hi: "[समय]", en: "[Hours]" },
-  stall: { hi: "[नंबर]", en: "[Number]" },
+  place: { hi: "महारानी लक्ष्मीबाई मैदान (मिडिल स्कूल मैदान), हरदा, मध्य प्रदेश।", en: "Maharani Laxmibai Maidan (Middle School Ground), Harda, Madhya Pradesh" },
+  dates: { hi: "24 दिसंबर 2026 से 3 जनवरी 2027 तक", en: "24 December 2026 – 3 January 2027" },
+  hours: { hi: "2 PM to 8 PM", en: "2 PM to 8 PM" },
+  stall: { hi: "89", en: "89" },
 };
 
 // K2 app screens (public/Images). Aur screenshots ho to yahan jodein.
