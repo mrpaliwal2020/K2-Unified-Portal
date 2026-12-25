@@ -40,10 +40,10 @@ import { createSwadeshiMelaRegistration } from "../services/api";
 // Registration K2 server par jaata hai:
 // POST /k2uApi/references/swadeshi-mela/registrations/ (services/api/modules/events).
 // Server fail ho to visitor ko WhatsApp par bhejne ka option milta hai.
-const WHATSAPP = "916268645010";
+const WHATSAPP = "919522258836";
 // Itne ms me server jawab na de to error + WhatsApp option dikhao.
 const SEND_TIMEOUT_MS = 20000;
-const WHATSAPP_LABEL = "62686 45010";
+const WHATSAPP_LABEL = "95222 58836";
 const SHARE_URL = "https://krishikutumb.com/events/mela";
 
 // [ ] wale placeholders asli jaankari se badlein.
