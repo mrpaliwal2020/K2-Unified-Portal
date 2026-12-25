@@ -70,6 +70,14 @@ const AppRoutes = () => {
       <Route path={ROUTES.SWADESHI_MELA} element={<SwadeshiMela />} />
       <Route path={ROUTES.SWADESHI_MELA_REGISTER} element={<SwadeshiMela />} />
       <Route
+        path={ROUTES.OLD_SWADESHI_MELA}
+        element={<Navigate to={{ pathname: ROUTES.SWADESHI_MELA, search: window.location.search, hash: window.location.hash }} replace />}
+      />
+      <Route
+        path={ROUTES.OLD_SWADESHI_MELA_REGISTER}
+        element={<Navigate to={{ pathname: ROUTES.SWADESHI_MELA_REGISTER, search: window.location.search, hash: window.location.hash }} replace />}
+      />
+      <Route
         path={ROUTES.EVENTS}
         element={<Navigate to={{ pathname: ROUTES.SWADESHI_MELA, search: window.location.search, hash: window.location.hash }} replace />}
       />

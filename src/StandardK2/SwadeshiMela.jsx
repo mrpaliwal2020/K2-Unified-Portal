@@ -44,14 +44,27 @@ const WHATSAPP = "916268645010";
 // Itne ms me server jawab na de to error + WhatsApp option dikhao.
 const SEND_TIMEOUT_MS = 20000;
 const WHATSAPP_LABEL = "62686 45010";
-const SHARE_URL = "https://krishikutumb.com/events/swadeshi-mela";
+const SHARE_URL = "https://krishikutumb.com/events/mela";
 
 // [ ] wale placeholders asli jaankari se badlein.
 const EVENT_INFO = {
-  place: { hi: "महारानी लक्ष्मीबाई मैदान (मिडिल स्कूल मैदान), हरदा, मध्य प्रदेश।", en: "Maharani Laxmibai Maidan (Middle School Ground), Harda, Madhya Pradesh" },
-  dates: { hi: "24 दिसंबर 2026 से 3 जनवरी 2027 तक", en: "24 December 2026 – 3 January 2027" },
+  place: {
+    hi: "महारानी लक्ष्मीबाई मैदान (मिडिल स्कूल मैदान), हरदा, मध्य प्रदेश।",
+    en: "Maharani Laxmibai Maidan (Middle School Ground), Harda, Madhya Pradesh",
+  },
+  dates: {
+    hi: "24 दिसंबर 2026 से 3 जनवरी 2027 तक",
+    en: "24 December 2026 – 3 January 2027",
+  },
   hours: { hi: "2 PM to 8 PM", en: "2 PM to 8 PM" },
   stall: { hi: "89", en: "89" },
+  // Registration ke upar wali chhoti info card ke liye chhote roop.
+  hoursShort: { hi: "दोपहर 2 से रात 8 बजे", en: "2 PM to 8 PM" },
+  placeShort: {
+    hi: "महारानी लक्ष्मीबाई मैदान, हरदा",
+    en: "Maharani Laxmibai Maidan, Harda",
+  },
+  until: { hi: "3 जनवरी 2027 तक", en: "Until 3 January 2027" },
 };
 
 // K2 app screens (public/Images). Aur screenshots ho to yahan jodein.
@@ -424,8 +437,8 @@ const readUrlState = () => {
   // QR codes ?i=sell|buy|source|partner|k2 le kar aate hain.
   const fromQr = PICK_IDS.includes(params.get("i")) ? params.get("i") : null;
   return {
-    // Default English; ?lang=hi se Hindi.
-    lang: params.get("lang") === "hi" ? "hi" : "en",
+    // Default Hindi; ?lang=en se English.
+    lang: params.get("lang") === "en" ? "en" : "hi",
     source: params.get("s") || "web",
     pick: fromHash || fromQr,
   };
@@ -838,7 +851,7 @@ const SwadeshiMela = () => {
   const formRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
-  // /events/swadeshi-mela/register → sirf registration wala hissa.
+  // /events/mela/register → sirf registration wala hissa.
   const registerOnly = location.pathname === ROUTES.SWADESHI_MELA_REGISTER;
   const pendingSection = useRef(null);
 
@@ -1034,6 +1047,123 @@ const SwadeshiMela = () => {
       </div>
 
       {/* Registration view me sirf form wala hissa dikhta hai. */}
+      {/* ── Registration ── */}
+      <section
+        id="register"
+        ref={registerRef}
+        className="py-16 px-4 bg-gray-50 scroll-mt-24"
+      >
+        <div className="max-w-6xl mx-auto grid gap-10 lg:grid-cols-[1fr_1.2fr] items-start">
+          <div>
+            <SectionHeading
+              eyebrow={t({ hi: "पंजीकरण", en: "Register" })}
+              title={t({ hi: "मेले का पंजीकरण", en: "Mela registration" })}
+              desc={t({
+                hi: "आपको क्या काम है? एक विकल्प चुनकर फ़ॉर्म भरें।",
+                en: "What brings you here? Choose one and fill the form.",
+              })}
+            />
+            {/* Stall, samay, jagah — ek nazar me */}
+            <Motion.div
+              className="-mt-4 mb-6 rounded-2xl bg-green-50 px-5 py-4"
+              variants={VARIANTS.sectionFadeUp}
+              initial="hidden"
+              whileInView="visible"
+              viewport={PRESETS.viewport}
+            >
+              <p className="text-base md:text-lg font-semibold text-green-900">
+                {t({ hi: "स्टॉल", en: "Stall" })} {t(EVENT_INFO.stall)} ·{" "}
+                {t(EVENT_INFO.hoursShort)}
+              </p>
+              <p className="mt-1 text-sm text-green-800">
+                {t(EVENT_INFO.placeShort)} · {t(EVENT_INFO.until)}
+              </p>
+            </Motion.div>
+            <div
+              role="group"
+              aria-label={t({ hi: "पंजीकरण का प्रकार", en: "Registration type" })}
+              className="space-y-3"
+            >
+              {PICKS.map((p) => {
+                const active = p.id === pick;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      choose(p.id, window.innerWidth < 860 ? "form" : false)
+                    }
+                    className={cn(
+                      "w-full rounded-2xl border p-4 text-left transition",
+                      active
+                        ? "border-green-700 bg-green-700 text-white shadow-md"
+                        : "border-gray-200 bg-white text-gray-900 hover:border-green-300",
+                    )}
+                  >
+                    <span className="block font-semibold">{t(p.title)}</span>
+                    <span
+                      className={cn(
+                        "block text-sm",
+                        active ? "text-green-100" : "text-gray-500",
+                      )}
+                    >
+                      {t(p.sub)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-6 text-sm text-gray-600">
+              {t({ hi: "फ़ॉर्म नहीं भरना?", en: "Prefer to talk?" })}{" "}
+              <a
+                href={`https://wa.me/${WHATSAPP}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-green-700 hover:text-green-800"
+              >
+                <MessageCircle className="w-4 h-4" />
+                {t({
+                  hi: `WhatsApp करें: ${WHATSAPP_LABEL}`,
+                  en: `WhatsApp ${WHATSAPP_LABEL}`,
+                })}
+              </a>
+            </p>
+          </div>
+
+          <div
+            ref={formRef}
+            tabIndex={-1}
+            className="scroll-mt-24 rounded-2xl border border-green-100 bg-white p-6 md:p-8 shadow-sm outline-none"
+          >
+            {done ? (
+              <DoneView
+                pick={pick}
+                waLink={done.waLink}
+                t={t}
+                onAgain={() => choose(pick, "form")}
+              />
+            ) : (
+              <RegistrationForm
+                key={`${pick}-${formKey}`}
+                pick={pick}
+                lang={lang}
+                source={initial.source}
+                t={t}
+                onDone={(waLink) => {
+                  setDone({ waLink });
+                  formRef.current?.focus({ preventScroll: true });
+                  formRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "nearest",
+                  });
+                }}
+              />
+            )}
+          </div>
+        </div>
+      </section>
+
       {!registerOnly && (
         <>
           {/* ── Hero ── */}
@@ -1411,107 +1541,6 @@ const SwadeshiMela = () => {
           </section>
         </>
       )}
-
-      {/* ── Registration ── */}
-      <section
-        id="register"
-        ref={registerRef}
-        className="py-16 px-4 bg-gray-50 scroll-mt-24"
-      >
-        <div className="max-w-6xl mx-auto grid gap-10 lg:grid-cols-[1fr_1.2fr] items-start">
-          <div>
-            <SectionHeading
-              eyebrow={t({ hi: "पंजीकरण", en: "Register" })}
-              title={t({ hi: "मेले का पंजीकरण", en: "Mela registration" })}
-              desc={t({
-                hi: "आपको क्या काम है? एक विकल्प चुनकर फ़ॉर्म भरें।",
-                en: "What brings you here? Choose one and fill the form.",
-              })}
-            />
-            <div
-              role="group"
-              aria-label={t({ hi: "पंजीकरण का प्रकार", en: "Registration type" })}
-              className="space-y-3"
-            >
-              {PICKS.map((p) => {
-                const active = p.id === pick;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      choose(p.id, window.innerWidth < 860 ? "form" : false)
-                    }
-                    className={cn(
-                      "w-full rounded-2xl border p-4 text-left transition",
-                      active
-                        ? "border-green-700 bg-green-700 text-white shadow-md"
-                        : "border-gray-200 bg-white text-gray-900 hover:border-green-300",
-                    )}
-                  >
-                    <span className="block font-semibold">{t(p.title)}</span>
-                    <span
-                      className={cn(
-                        "block text-sm",
-                        active ? "text-green-100" : "text-gray-500",
-                      )}
-                    >
-                      {t(p.sub)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-6 text-sm text-gray-600">
-              {t({ hi: "फ़ॉर्म नहीं भरना?", en: "Prefer to talk?" })}{" "}
-              <a
-                href={`https://wa.me/${WHATSAPP}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-green-700 hover:text-green-800"
-              >
-                <MessageCircle className="w-4 h-4" />
-                {t({
-                  hi: `WhatsApp करें: ${WHATSAPP_LABEL}`,
-                  en: `WhatsApp ${WHATSAPP_LABEL}`,
-                })}
-              </a>
-            </p>
-          </div>
-
-          <div
-            ref={formRef}
-            tabIndex={-1}
-            className="scroll-mt-24 rounded-2xl border border-green-100 bg-white p-6 md:p-8 shadow-sm outline-none"
-          >
-            {done ? (
-              <DoneView
-                pick={pick}
-                waLink={done.waLink}
-                t={t}
-                onAgain={() => choose(pick, "form")}
-              />
-            ) : (
-              <RegistrationForm
-                key={`${pick}-${formKey}`}
-                pick={pick}
-                lang={lang}
-                source={initial.source}
-                t={t}
-                onDone={(waLink) => {
-                  setDone({ waLink });
-                  formRef.current?.focus({ preventScroll: true });
-                  formRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "nearest",
-                  });
-                }}
-              />
-            )}
-          </div>
-        </div>
-      </section>
 
       <Footer />
     </Motion.div>
