@@ -37,6 +37,7 @@ export const ROUTES = {
   EVENTS: "/events",
   SWADESHI_MELA: "/events/mela",
   SWADESHI_MELA_REGISTER: "/events/mela/register",
+  SWADESHI_MELA_DASHBOARD: "/events/mela/dashboard", // sirf mela admin number
   // Purane share links / QR → naye /events/mela URLs
   OLD_SWADESHI_MELA: "/events/swadeshi-mela",
   OLD_SWADESHI_MELA_REGISTER: "/events/swadeshi-mela/register",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { motion as Motion } from "framer-motion";
 import {
   Sprout,
@@ -33,6 +33,8 @@ import { VARIANTS, TRANSITIONS, PRESETS } from "../animations";
 import { Button, Card } from "../components/ui";
 import { cn } from "../utils/cn";
 import { createSwadeshiMelaRegistration } from "../services/api";
+import useAuthStore from "../store/authStore";
+import MelaDashboard from "./MelaDashboard";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SETTINGS — mela se pehle yahan bharein
@@ -41,6 +43,9 @@ import { createSwadeshiMelaRegistration } from "../services/api";
 // POST /k2uApi/references/swadeshi-mela/registrations/ (services/api/modules/events).
 // Server fail ho to visitor ko WhatsApp par bhejne ka option milta hai.
 const WHATSAPP = "919522258836";
+// In numbers se login karne par hi "Dashboard" (registrations panel) dikhta hai.
+// Dhyan: ye sirf UI me chhupata hai — asli rok backend API par honi chahiye.
+const MELA_ADMIN_MOBILES = ["9302929617"];
 // Itne ms me server jawab na de to error + WhatsApp option dikhao.
 const SEND_TIMEOUT_MS = 20000;
 const WHATSAPP_LABEL = "95222 58836";
@@ -853,12 +858,24 @@ const SwadeshiMela = () => {
   const navigate = useNavigate();
   // /events/mela/register → sirf registration wala hissa.
   const registerOnly = location.pathname === ROUTES.SWADESHI_MELA_REGISTER;
+  // /events/mela/dashboard → registrations panel (sirf mela admin).
+  const dashboardView = location.pathname === ROUTES.SWADESHI_MELA_DASHBOARD;
+  const subView = registerOnly || dashboardView;
+  const isLoggedIn = useAuthStore((st) => st.isLoggedIn);
+  const loginMobile = useAuthStore((st) => st.profile?.mobileNumber);
+  const isMelaAdmin =
+    isLoggedIn &&
+    MELA_ADMIN_MOBILES.includes(
+      String(loginMobile || "")
+        .replace(/\D/g, "")
+        .slice(-10),
+    );
   const pendingSection = useRef(null);
 
   // View badalne par: registration view upar se khule; main page par
   // wapas aaye to jis section ka link dabaya tha wahan scroll ho.
   useEffect(() => {
-    if (registerOnly) {
+    if (subView) {
       window.scrollTo({ top: 0 });
       return;
     }
@@ -871,7 +888,7 @@ const SwadeshiMela = () => {
           ?.scrollIntoView({ behavior: "smooth", block: "start" }),
       );
     }
-  }, [registerOnly]);
+  }, [subView, location.pathname]);
 
   const t = useCallback((v) => v[lang], [lang]);
 
@@ -938,9 +955,19 @@ const SwadeshiMela = () => {
     }
   };
 
+  const openDashboard = (e) => {
+    e.preventDefault();
+    if (!dashboardView) {
+      navigate({
+        pathname: ROUTES.SWADESHI_MELA_DASHBOARD,
+        search: location.search,
+      });
+    }
+  };
+
   const scrollTo = (e, id) => {
     e.preventDefault();
-    if (registerOnly) {
+    if (subView) {
       pendingSection.current = id;
       navigate({ pathname: ROUTES.SWADESHI_MELA, search: location.search });
       return;
@@ -987,6 +1014,19 @@ const SwadeshiMela = () => {
             >
               {t({ hi: "पंजीकरण", en: "Registration" })}
             </a>
+            {isMelaAdmin && (
+              <a
+                href={`${ROUTES.SWADESHI_MELA_DASHBOARD}${location.search}`}
+                onClick={openDashboard}
+                aria-current={dashboardView ? "page" : undefined}
+                className={cn(
+                  "transition hover:text-green-700",
+                  dashboardView && "text-green-700 font-semibold",
+                )}
+              >
+                {t({ hi: "डैशबोर्ड", en: "Dashboard" })}
+              </a>
+            )}
           </nav>
           <div className="md:hidden flex items-center gap-4 text-sm">
             <a
@@ -1000,7 +1040,7 @@ const SwadeshiMela = () => {
               }}
               className={cn(
                 "font-semibold",
-                registerOnly ? "text-gray-600" : "text-gray-800",
+                subView ? "text-gray-600" : "text-gray-800",
               )}
             >
               {t({ hi: "स्वदेशी मेला", en: "Swadeshi Mela" })}
@@ -1016,6 +1056,19 @@ const SwadeshiMela = () => {
             >
               {t({ hi: "पंजीकरण", en: "Registration" })}
             </a>
+            {isMelaAdmin && (
+              <a
+                href={`${ROUTES.SWADESHI_MELA_DASHBOARD}${location.search}`}
+                onClick={openDashboard}
+                aria-current={dashboardView ? "page" : undefined}
+                className={cn(
+                  "font-medium",
+                  dashboardView ? "text-green-700" : "text-gray-600",
+                )}
+              >
+                {t({ hi: "डैशबोर्ड", en: "Dashboard" })}
+              </a>
+            )}
           </div>
           <div
             role="group"
@@ -1046,499 +1099,539 @@ const SwadeshiMela = () => {
         </div>
       </div>
 
-      {/* Registration view me sirf form wala hissa dikhta hai. */}
-      {/* ── Registration ── */}
-      <section
-        id="register"
-        ref={registerRef}
-        className="py-16 px-4 bg-gray-50 scroll-mt-24"
-      >
-        <div className="max-w-6xl mx-auto grid gap-10 lg:grid-cols-[1fr_1.2fr] items-start">
-          <div>
-            <SectionHeading
-              eyebrow={t({ hi: "पंजीकरण", en: "Register" })}
-              title={t({ hi: "मेले का पंजीकरण", en: "Mela registration" })}
-              desc={t({
-                hi: "आपको क्या काम है? एक विकल्प चुनकर फ़ॉर्म भरें।",
-                en: "What brings you here? Choose one and fill the form.",
-              })}
-            />
-            {/* Stall, samay, jagah — ek nazar me */}
-            <Motion.div
-              className="-mt-4 mb-6 rounded-2xl bg-green-50 px-5 py-4"
-              variants={VARIANTS.sectionFadeUp}
-              initial="hidden"
-              whileInView="visible"
-              viewport={PRESETS.viewport}
-            >
-              <p className="text-base md:text-lg font-semibold text-green-900">
-                {t({ hi: "स्टॉल", en: "Stall" })} {t(EVENT_INFO.stall)} ·{" "}
-                {t(EVENT_INFO.hoursShort)}
-              </p>
-              <p className="mt-1 text-sm text-green-800">
-                {t(EVENT_INFO.placeShort)} · {t(EVENT_INFO.until)}
-              </p>
-            </Motion.div>
-            <div
-              role="group"
-              aria-label={t({ hi: "पंजीकरण का प्रकार", en: "Registration type" })}
-              className="space-y-3"
-            >
-              {PICKS.map((p) => {
-                const active = p.id === pick;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      choose(p.id, window.innerWidth < 860 ? "form" : false)
-                    }
-                    className={cn(
-                      "w-full rounded-2xl border p-4 text-left transition",
-                      active
-                        ? "border-green-700 bg-green-700 text-white shadow-md"
-                        : "border-gray-200 bg-white text-gray-900 hover:border-green-300",
-                    )}
-                  >
-                    <span className="block font-semibold">{t(p.title)}</span>
-                    <span
-                      className={cn(
-                        "block text-sm",
-                        active ? "text-green-100" : "text-gray-500",
-                      )}
-                    >
-                      {t(p.sub)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-6 text-sm text-gray-600">
-              {t({ hi: "फ़ॉर्म नहीं भरना?", en: "Prefer to talk?" })}{" "}
-              <a
-                href={`https://wa.me/${WHATSAPP}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-green-700 hover:text-green-800"
-              >
-                <MessageCircle className="w-4 h-4" />
-                {t({
-                  hi: `WhatsApp करें: ${WHATSAPP_LABEL}`,
-                  en: `WhatsApp ${WHATSAPP_LABEL}`,
-                })}
-              </a>
-            </p>
-          </div>
-
-          <div
-            ref={formRef}
-            tabIndex={-1}
-            className="scroll-mt-24 rounded-2xl border border-green-100 bg-white p-6 md:p-8 shadow-sm outline-none"
-          >
-            {done ? (
-              <DoneView
-                pick={pick}
-                waLink={done.waLink}
-                t={t}
-                onAgain={() => choose(pick, "form")}
-              />
-            ) : (
-              <RegistrationForm
-                key={`${pick}-${formKey}`}
-                pick={pick}
-                lang={lang}
-                source={initial.source}
-                t={t}
-                onDone={(waLink) => {
-                  setDone({ waLink });
-                  formRef.current?.focus({ preventScroll: true });
-                  formRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "nearest",
-                  });
-                }}
-              />
-            )}
-          </div>
-        </div>
-      </section>
-
-      {!registerOnly && (
+      {dashboardView ? (
+        isMelaAdmin ? (
+          <MelaDashboard
+            t={t}
+            lang={lang}
+            picks={PICKS}
+            fields={FIELDS}
+            fieldSets={FIELD_SETS}
+            apiKeys={API_KEYS}
+          />
+        ) : (
+          // Admin nahi (ya login nahi) → main mela page.
+          <Navigate
+            to={{ pathname: ROUTES.SWADESHI_MELA, search: location.search }}
+            replace
+          />
+        )
+      ) : (
         <>
-          {/* ── Hero ── */}
-          <section className="pt-16 pb-12 px-6 md:px-16 bg-linear-to-b from-green-50 to-white">
-            <div className="max-w-6xl mx-auto grid gap-10 md:grid-cols-2 items-center">
-              <Motion.div
-                className="space-y-6"
-                variants={VARIANTS.heroContainer}
-                initial="hidden"
-                animate="visible"
-              >
-                <Motion.div variants={VARIANTS.heroItem}>
-                  <span className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-5 py-1.5 rounded-full text-sm font-medium">
-                    <CalendarDays className="w-4 h-4" />
-                    {t({ hi: "इवेंट · स्वदेशी मेला", en: "Event · Swadeshi Mela" })}
-                  </span>
-                </Motion.div>
-
-                <Motion.h1
-                  variants={VARIANTS.heroItem}
-                  className="text-4xl md:text-6xl font-semibold leading-tight font-serif text-gray-900"
-                >
-                  {lang === "hi" ? (
-                    <>
-                      कृषि उपज की
-                      <br />
-                      <span className="text-green-700">खरीद और सप्लाई</span>
-                    </>
-                  ) : (
-                    <>
-                      Farm produce,
-                      <br />
-                      <span className="text-green-700">
-                        bought and supplied
-                      </span>
-                    </>
-                  )}
-                </Motion.h1>
-
-                <Motion.p
-                  variants={VARIANTS.heroItem}
-                  className="text-gray-600 text-base md:text-lg max-w-xl"
-                >
-                  {t({
-                    hi: "किसान और FPO मेले में गेहूँ या दूसरी उपज बेचने की बात करें। मिल, व्यापारी और प्रोसेसर अपनी ज़रूरत का माल बताएँ।",
-                    en: "Farmers and FPOs: talk to us at the Mela about selling wheat or other produce. Mills, traders and processors: tell us what you need.",
-                  })}
-                </Motion.p>
-
-                <Motion.div
-                  variants={VARIANTS.heroItem}
-                  className="flex flex-col sm:flex-row gap-4 pt-2"
-                >
-                  <Button
-                    asMotion
-                    whileHover={PRESETS.hover.scaleSlight}
-                    whileTap={PRESETS.tap.scaleDown}
-                    onClick={(e) => goRegister(e, "sell")}
-                    className="inline-flex items-center justify-center gap-2"
-                  >
-                    {t({ hi: "उपज बेचनी है", en: "I want to sell" })}
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    asMotion
-                    variant="ghost"
-                    whileHover={PRESETS.hover.scaleSlight}
-                    whileTap={PRESETS.tap.scaleDown}
-                    onClick={(e) => goRegister(e, "buy")}
-                  >
-                    {t({ hi: "माल चाहिए", en: "I need produce" })}
-                  </Button>
-                </Motion.div>
-              </Motion.div>
-
-              <Motion.div
-                className="hidden md:block"
-                variants={VARIANTS.sectionFadeUp}
-                initial="hidden"
-                animate="visible"
-              >
-                <TruckIllustration />
-              </Motion.div>
-            </div>
-
-            {/* Event details */}
-            <Motion.dl
-              className="max-w-6xl mx-auto mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4"
-              variants={VARIANTS.cardContainer}
-              initial="hidden"
-              whileInView="visible"
-              viewport={PRESETS.viewportSmall}
-            >
-              {[
-                {
-                  icon: MapPin,
-                  label: { hi: "जगह", en: "Place" },
-                  value: EVENT_INFO.place,
-                },
-                {
-                  icon: CalendarDays,
-                  label: { hi: "तारीख", en: "Dates" },
-                  value: EVENT_INFO.dates,
-                },
-                {
-                  icon: Clock,
-                  label: { hi: "समय", en: "Hours" },
-                  value: EVENT_INFO.hours,
-                },
-                {
-                  icon: Store,
-                  label: { hi: "हमारा स्टॉल", en: "Our stall" },
-                  value: EVENT_INFO.stall,
-                },
-              ].map(({ icon, label, value }) => {
-                const Icon = icon;
-                return (
-                  <Motion.div
-                    key={label.en}
-                    variants={VARIANTS.cardItem}
-                    className="rounded-2xl border border-green-100 bg-white p-5 shadow-sm"
-                  >
-                    <dt className="flex items-center gap-2 text-sm font-medium text-gray-500">
-                      <Icon className="w-4 h-4 text-green-700" />
-                      {t(label)}
-                    </dt>
-                    <dd className="mt-1 text-lg font-semibold text-gray-900">
-                      {t(value)}
-                    </dd>
-                  </Motion.div>
-                );
-              })}
-            </Motion.dl>
-          </section>
-
-          {/* ── Who it is for ── */}
-          <section id="who" className="py-16 px-4 bg-white scroll-mt-24">
-            <div className="max-w-6xl mx-auto">
-              <SectionHeading
-                eyebrow={t({ hi: "किसके लिए", en: "Who it is for" })}
-                title={t({
-                  hi: "आप किसलिए आए हैं?",
-                  en: "What brings you here?",
-                })}
-              />
-              <Motion.div
-                className="grid gap-6 md:grid-cols-3"
-                variants={VARIANTS.cardContainer}
-                initial="hidden"
-                whileInView="visible"
-                viewport={PRESETS.viewportSmall}
-              >
-                {AUDIENCES.map(
-                  ({ icon, title, need, ask, then, cta, pick: id }) => {
-                    const Icon = icon;
-                    return (
-                      <Card
-                        asMotion
-                        key={id}
-                        variants={VARIANTS.cardItem}
-                        whileHover={PRESETS.hover.liftSmall}
-                        className="border border-green-100 text-left flex flex-col"
-                      >
-                        <div className="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center mb-4">
-                          <Icon className="w-6 h-6 text-green-700" />
-                        </div>
-                        <h3 className="font-semibold text-lg text-gray-900">
-                          {t(title)}
-                        </h3>
-                        <p className="text-green-700 font-medium text-sm mb-3">
-                          {t(need)}
-                        </p>
-                        <p className="text-gray-600 text-sm leading-relaxed mb-2">
-                          {t(ask)}
-                        </p>
-                        <p className="text-gray-600 text-sm leading-relaxed">
-                          {t(then)}
-                        </p>
-                        <a
-                          href={`#register-${id}`}
-                          onClick={(e) => goRegister(e, id)}
-                          className="mt-auto pt-5 inline-flex items-center gap-1.5 font-semibold text-green-700 hover:text-green-800"
-                        >
-                          {t(cta)} <ArrowRight className="w-4 h-4" />
-                        </a>
-                      </Card>
-                    );
-                  },
-                )}
-              </Motion.div>
-            </div>
-          </section>
-
-          {/* ── How it works ── */}
-          <section id="how" className="py-16 px-4 bg-gray-50 scroll-mt-24">
-            <div className="max-w-6xl mx-auto">
-              <SectionHeading
-                eyebrow={t({ hi: "प्रक्रिया", en: "Process" })}
-                title={t({ hi: "काम कैसे होगा", en: "How it works" })}
-              />
-              <Motion.ol
-                className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5"
-                variants={VARIANTS.cardContainer}
-                initial="hidden"
-                whileInView="visible"
-                viewport={PRESETS.viewportSmall}
-              >
-                {STEPS.map(({ icon, title, desc }, i) => {
-                  const Icon = icon;
-                  return (
-                    <Motion.li
-                      key={title.en}
-                      variants={VARIANTS.cardItem}
-                      className="relative rounded-2xl bg-white border border-gray-100 p-5 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-700 text-white font-bold">
-                          {i + 1}
-                        </span>
-                        <Icon className="w-6 h-6 text-green-700" />
-                      </div>
-                      <h3 className="font-semibold text-gray-900">
-                        {t(title)}
-                      </h3>
-                      <p className="text-sm text-gray-600 mt-1">{t(desc)}</p>
-                    </Motion.li>
-                  );
-                })}
-              </Motion.ol>
-            </div>
-          </section>
-
-          {/* ── Terms first ── */}
-          <section className="py-16 px-4 bg-white">
-            <div className="max-w-6xl mx-auto grid gap-10 lg:grid-cols-[1fr_1.4fr] items-start">
-              <SectionHeading
-                eyebrow={t({ hi: "भरोसा", en: "Trust" })}
-                title={t({
-                  hi: "पहले शर्तें साफ़, फिर सौदा",
-                  en: "Terms first, then the deal",
-                })}
-                desc={t({
-                  hi: "माल लदने से पहले ये पाँच बातें दोनों तरफ़ से तय होती हैं। खरीद सैंपल और गुणवत्ता जाँच पर निर्भर है।",
-                  en: "Both sides settle these five points before loading. Purchase depends on a sample and quality checks.",
-                })}
-              />
-              <Motion.ul
-                className="divide-y divide-gray-100 rounded-2xl border border-green-100 bg-white shadow-sm"
-                variants={VARIANTS.cardContainer}
-                initial="hidden"
-                whileInView="visible"
-                viewport={PRESETS.viewportSmall}
-              >
-                {TERMS.map(({ icon, title, desc }) => {
-                  const Icon = icon;
-                  return (
-                    <Motion.li
-                      key={title.en}
-                      variants={VARIANTS.cardItem}
-                      className="flex items-center gap-4 p-5"
-                    >
-                      <div className="w-11 h-11 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
-                        <Icon className="w-5 h-5 text-green-700" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-gray-900">
-                          {t(title)}
-                        </p>
-                        <p className="text-sm text-gray-600">{t(desc)}</p>
-                      </div>
-                    </Motion.li>
-                  );
-                })}
-              </Motion.ul>
-            </div>
-          </section>
-
-          {/* ── K2 app ── */}
-          <section id="k2" className="py-16 px-4 bg-green-50/60 scroll-mt-24">
-            <div className="max-w-6xl mx-auto grid gap-10 md:grid-cols-2 items-center">
+          {/* Registration view me sirf form wala hissa dikhta hai. */}
+          {/* ── Registration ── */}
+          <section
+            id="register"
+            ref={registerRef}
+            className="py-16 px-4 bg-gray-50 scroll-mt-24"
+          >
+            <div className="max-w-6xl mx-auto grid gap-10 lg:grid-cols-[1fr_1.2fr] items-start">
               <div>
                 <SectionHeading
-                  eyebrow={t({ hi: "K2 ऐप", en: "K2 app" })}
-                  title={t({ hi: "K2 ऐप की झलक", en: "A look at the K2 app" })}
+                  eyebrow={t({ hi: "पंजीकरण", en: "Register" })}
+                  title={t({ hi: "मेले का पंजीकरण", en: "Mela registration" })}
                   desc={t({
-                    hi: "K2 कृषि कुटुंब का ऐप है, जहाँ FPO और कृषि कारोबार अपना काम सँभालते हैं। उपज बेचने के लिए ऐप ज़रूरी नहीं है।",
-                    en: "K2 is Krishi Kutumb’s app, where FPOs and agri businesses manage their work. You do not need it to sell produce.",
+                    hi: "आपको क्या काम है? एक विकल्प चुनकर फ़ॉर्म भरें।",
+                    en: "What brings you here? Choose one and fill the form.",
                   })}
                 />
-                <Button
-                  asMotion
-                  whileHover={PRESETS.hover.scaleSlight}
-                  whileTap={PRESETS.tap.scaleDown}
-                  onClick={(e) => goRegister(e, "k2")}
-                  className="inline-flex items-center gap-2"
+                {/* Stall, samay, jagah — ek nazar me */}
+                <Motion.div
+                  className="-mt-4 mb-6 rounded-2xl bg-green-50 px-5 py-4"
+                  variants={VARIANTS.sectionFadeUp}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={PRESETS.viewport}
                 >
-                  <Smartphone className="w-4 h-4" />
-                  {t({ hi: "K2 के बारे में जानना है", en: "I want to explore K2" })}
-                </Button>
-              </div>
-              <Motion.ul
-                className="grid grid-cols-1 sm:grid-cols-[1.7fr_1fr] gap-6 items-end"
-                aria-label="K2 app screens"
-                variants={VARIANTS.cardContainer}
-                initial="hidden"
-                whileInView="visible"
-                viewport={PRESETS.viewportSmall}
-              >
-                {SCREENS.map((s) => (
-                  <Motion.li
-                    key={s.src}
-                    variants={VARIANTS.cardItem}
-                    className="text-center"
+                  <p className="text-base md:text-lg font-semibold text-green-900">
+                    {t({ hi: "स्टॉल", en: "Stall" })} {t(EVENT_INFO.stall)} ·{" "}
+                    {t(EVENT_INFO.hoursShort)}
+                  </p>
+                  <p className="mt-1 text-sm text-green-800">
+                    {t(EVENT_INFO.placeShort)} · {t(EVENT_INFO.until)}
+                  </p>
+                </Motion.div>
+                <div
+                  role="group"
+                  aria-label={t({
+                    hi: "पंजीकरण का प्रकार",
+                    en: "Registration type",
+                  })}
+                  className="space-y-3"
+                >
+                  {PICKS.map((p) => {
+                    const active = p.id === pick;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          choose(p.id, window.innerWidth < 860 ? "form" : false)
+                        }
+                        className={cn(
+                          "w-full rounded-2xl border p-4 text-left transition",
+                          active
+                            ? "border-green-700 bg-green-700 text-white shadow-md"
+                            : "border-gray-200 bg-white text-gray-900 hover:border-green-300",
+                        )}
+                      >
+                        <span className="block font-semibold">
+                          {t(p.title)}
+                        </span>
+                        <span
+                          className={cn(
+                            "block text-sm",
+                            active ? "text-green-100" : "text-gray-500",
+                          )}
+                        >
+                          {t(p.sub)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-6 text-sm text-gray-600">
+                  {t({ hi: "फ़ॉर्म नहीं भरना?", en: "Prefer to talk?" })}{" "}
+                  <a
+                    href={`https://wa.me/${WHATSAPP}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-green-700 hover:text-green-800"
                   >
-                    <img
-                      src={s.src}
-                      alt={`K2: ${s.en}`}
-                      loading="lazy"
-                      className="mx-auto max-h-[26rem] w-full object-contain drop-shadow-md"
-                    />
-                    <p className="mt-3 text-sm font-medium text-gray-700">
-                      {t(s)}
-                    </p>
-                  </Motion.li>
-                ))}
-              </Motion.ul>
+                    <MessageCircle className="w-4 h-4" />
+                    {t({
+                      hi: `WhatsApp करें: ${WHATSAPP_LABEL}`,
+                      en: `WhatsApp ${WHATSAPP_LABEL}`,
+                    })}
+                  </a>
+                </p>
+              </div>
+
+              <div
+                ref={formRef}
+                tabIndex={-1}
+                className="scroll-mt-24 rounded-2xl border border-green-100 bg-white p-6 md:p-8 shadow-sm outline-none"
+              >
+                {done ? (
+                  <DoneView
+                    pick={pick}
+                    waLink={done.waLink}
+                    t={t}
+                    onAgain={() => choose(pick, "form")}
+                  />
+                ) : (
+                  <RegistrationForm
+                    key={`${pick}-${formKey}`}
+                    pick={pick}
+                    lang={lang}
+                    source={initial.source}
+                    t={t}
+                    onDone={(waLink) => {
+                      setDone({ waLink });
+                      formRef.current?.focus({ preventScroll: true });
+                      formRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "nearest",
+                      });
+                    }}
+                  />
+                )}
+              </div>
             </div>
           </section>
 
-          {/* ── FAQ ── */}
-          <section id="faq" className="py-16 px-4 bg-white scroll-mt-24">
-            <div className="max-w-3xl mx-auto">
-              <SectionHeading
-                center
-                eyebrow={t({ hi: "सवाल", en: "Questions" })}
-                title={t({ hi: "आम सवाल", en: "Common questions" })}
-              />
-              <div className="space-y-3">
-                {FAQS.map((f, i) => {
-                  const open = openFaq === i;
-                  return (
-                    <div
-                      key={f.q.en}
-                      className="rounded-2xl border border-gray-200 bg-white"
+          {!registerOnly && (
+            <>
+              {/* ── Hero ── */}
+              <section className="pt-16 pb-12 px-6 md:px-16 bg-linear-to-b from-green-50 to-white">
+                <div className="max-w-6xl mx-auto grid gap-10 md:grid-cols-2 items-center">
+                  <Motion.div
+                    className="space-y-6"
+                    variants={VARIANTS.heroContainer}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    <Motion.div variants={VARIANTS.heroItem}>
+                      <span className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-5 py-1.5 rounded-full text-sm font-medium">
+                        <CalendarDays className="w-4 h-4" />
+                        {t({
+                          hi: "इवेंट · स्वदेशी मेला",
+                          en: "Event · Swadeshi Mela",
+                        })}
+                      </span>
+                    </Motion.div>
+
+                    <Motion.h1
+                      variants={VARIANTS.heroItem}
+                      className="text-4xl md:text-6xl font-semibold leading-tight font-serif text-gray-900"
                     >
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        onClick={() => setOpenFaq(open ? null : i)}
-                        className="flex w-full items-center justify-between gap-4 p-5 text-left font-semibold text-gray-900"
-                      >
-                        {t(f.q)}
-                        <ChevronDown
-                          className={cn(
-                            "w-5 h-5 shrink-0 text-green-700 transition-transform",
-                            open && "rotate-180",
-                          )}
-                        />
-                      </button>
-                      {open && (
-                        <Motion.p
-                          variants={VARIANTS.slideDown}
-                          initial="hidden"
-                          animate="visible"
-                          className="px-5 pb-5 text-gray-600"
-                        >
-                          {t(f.a)}
-                        </Motion.p>
+                      {lang === "hi" ? (
+                        <>
+                          कृषि उपज की
+                          <br />
+                          <span className="text-green-700">खरीद और सप्लाई</span>
+                        </>
+                      ) : (
+                        <>
+                          Farm produce,
+                          <br />
+                          <span className="text-green-700">
+                            bought and supplied
+                          </span>
+                        </>
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
+                    </Motion.h1>
+
+                    <Motion.p
+                      variants={VARIANTS.heroItem}
+                      className="text-gray-600 text-base md:text-lg max-w-xl"
+                    >
+                      {t({
+                        hi: "किसान और FPO मेले में गेहूँ या दूसरी उपज बेचने की बात करें। मिल, व्यापारी और प्रोसेसर अपनी ज़रूरत का माल बताएँ।",
+                        en: "Farmers and FPOs: talk to us at the Mela about selling wheat or other produce. Mills, traders and processors: tell us what you need.",
+                      })}
+                    </Motion.p>
+
+                    <Motion.div
+                      variants={VARIANTS.heroItem}
+                      className="flex flex-col sm:flex-row gap-4 pt-2"
+                    >
+                      <Button
+                        asMotion
+                        whileHover={PRESETS.hover.scaleSlight}
+                        whileTap={PRESETS.tap.scaleDown}
+                        onClick={(e) => goRegister(e, "sell")}
+                        className="inline-flex items-center justify-center gap-2"
+                      >
+                        {t({ hi: "उपज बेचनी है", en: "I want to sell" })}
+                        <ArrowRight className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        asMotion
+                        variant="ghost"
+                        whileHover={PRESETS.hover.scaleSlight}
+                        whileTap={PRESETS.tap.scaleDown}
+                        onClick={(e) => goRegister(e, "buy")}
+                      >
+                        {t({ hi: "माल चाहिए", en: "I need produce" })}
+                      </Button>
+                    </Motion.div>
+                  </Motion.div>
+
+                  <Motion.div
+                    className="hidden md:block"
+                    variants={VARIANTS.sectionFadeUp}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    <TruckIllustration />
+                  </Motion.div>
+                </div>
+
+                {/* Event details */}
+                <Motion.dl
+                  className="max-w-6xl mx-auto mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4"
+                  variants={VARIANTS.cardContainer}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={PRESETS.viewportSmall}
+                >
+                  {[
+                    {
+                      icon: MapPin,
+                      label: { hi: "जगह", en: "Place" },
+                      value: EVENT_INFO.place,
+                    },
+                    {
+                      icon: CalendarDays,
+                      label: { hi: "तारीख", en: "Dates" },
+                      value: EVENT_INFO.dates,
+                    },
+                    {
+                      icon: Clock,
+                      label: { hi: "समय", en: "Hours" },
+                      value: EVENT_INFO.hours,
+                    },
+                    {
+                      icon: Store,
+                      label: { hi: "हमारा स्टॉल", en: "Our stall" },
+                      value: EVENT_INFO.stall,
+                    },
+                  ].map(({ icon, label, value }) => {
+                    const Icon = icon;
+                    return (
+                      <Motion.div
+                        key={label.en}
+                        variants={VARIANTS.cardItem}
+                        className="rounded-2xl border border-green-100 bg-white p-5 shadow-sm"
+                      >
+                        <dt className="flex items-center gap-2 text-sm font-medium text-gray-500">
+                          <Icon className="w-4 h-4 text-green-700" />
+                          {t(label)}
+                        </dt>
+                        <dd className="mt-1 text-lg font-semibold text-gray-900">
+                          {t(value)}
+                        </dd>
+                      </Motion.div>
+                    );
+                  })}
+                </Motion.dl>
+              </section>
+
+              {/* ── Who it is for ── */}
+              <section id="who" className="py-16 px-4 bg-white scroll-mt-24">
+                <div className="max-w-6xl mx-auto">
+                  <SectionHeading
+                    eyebrow={t({ hi: "किसके लिए", en: "Who it is for" })}
+                    title={t({
+                      hi: "आप किसलिए आए हैं?",
+                      en: "What brings you here?",
+                    })}
+                  />
+                  <Motion.div
+                    className="grid gap-6 md:grid-cols-3"
+                    variants={VARIANTS.cardContainer}
+                    initial="hidden"
+                    whileInView="visible"
+                    viewport={PRESETS.viewportSmall}
+                  >
+                    {AUDIENCES.map(
+                      ({ icon, title, need, ask, then, cta, pick: id }) => {
+                        const Icon = icon;
+                        return (
+                          <Card
+                            asMotion
+                            key={id}
+                            variants={VARIANTS.cardItem}
+                            whileHover={PRESETS.hover.liftSmall}
+                            className="border border-green-100 text-left flex flex-col"
+                          >
+                            <div className="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center mb-4">
+                              <Icon className="w-6 h-6 text-green-700" />
+                            </div>
+                            <h3 className="font-semibold text-lg text-gray-900">
+                              {t(title)}
+                            </h3>
+                            <p className="text-green-700 font-medium text-sm mb-3">
+                              {t(need)}
+                            </p>
+                            <p className="text-gray-600 text-sm leading-relaxed mb-2">
+                              {t(ask)}
+                            </p>
+                            <p className="text-gray-600 text-sm leading-relaxed">
+                              {t(then)}
+                            </p>
+                            <a
+                              href={`#register-${id}`}
+                              onClick={(e) => goRegister(e, id)}
+                              className="mt-auto pt-5 inline-flex items-center gap-1.5 font-semibold text-green-700 hover:text-green-800"
+                            >
+                              {t(cta)} <ArrowRight className="w-4 h-4" />
+                            </a>
+                          </Card>
+                        );
+                      },
+                    )}
+                  </Motion.div>
+                </div>
+              </section>
+
+              {/* ── How it works ── */}
+              <section id="how" className="py-16 px-4 bg-gray-50 scroll-mt-24">
+                <div className="max-w-6xl mx-auto">
+                  <SectionHeading
+                    eyebrow={t({ hi: "प्रक्रिया", en: "Process" })}
+                    title={t({ hi: "काम कैसे होगा", en: "How it works" })}
+                  />
+                  <Motion.ol
+                    className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5"
+                    variants={VARIANTS.cardContainer}
+                    initial="hidden"
+                    whileInView="visible"
+                    viewport={PRESETS.viewportSmall}
+                  >
+                    {STEPS.map(({ icon, title, desc }, i) => {
+                      const Icon = icon;
+                      return (
+                        <Motion.li
+                          key={title.en}
+                          variants={VARIANTS.cardItem}
+                          className="relative rounded-2xl bg-white border border-gray-100 p-5 shadow-sm"
+                        >
+                          <div className="flex items-center justify-between mb-4">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-700 text-white font-bold">
+                              {i + 1}
+                            </span>
+                            <Icon className="w-6 h-6 text-green-700" />
+                          </div>
+                          <h3 className="font-semibold text-gray-900">
+                            {t(title)}
+                          </h3>
+                          <p className="text-sm text-gray-600 mt-1">
+                            {t(desc)}
+                          </p>
+                        </Motion.li>
+                      );
+                    })}
+                  </Motion.ol>
+                </div>
+              </section>
+
+              {/* ── Terms first ── */}
+              <section className="py-16 px-4 bg-white">
+                <div className="max-w-6xl mx-auto grid gap-10 lg:grid-cols-[1fr_1.4fr] items-start">
+                  <SectionHeading
+                    eyebrow={t({ hi: "भरोसा", en: "Trust" })}
+                    title={t({
+                      hi: "पहले शर्तें साफ़, फिर सौदा",
+                      en: "Terms first, then the deal",
+                    })}
+                    desc={t({
+                      hi: "माल लदने से पहले ये पाँच बातें दोनों तरफ़ से तय होती हैं। खरीद सैंपल और गुणवत्ता जाँच पर निर्भर है।",
+                      en: "Both sides settle these five points before loading. Purchase depends on a sample and quality checks.",
+                    })}
+                  />
+                  <Motion.ul
+                    className="divide-y divide-gray-100 rounded-2xl border border-green-100 bg-white shadow-sm"
+                    variants={VARIANTS.cardContainer}
+                    initial="hidden"
+                    whileInView="visible"
+                    viewport={PRESETS.viewportSmall}
+                  >
+                    {TERMS.map(({ icon, title, desc }) => {
+                      const Icon = icon;
+                      return (
+                        <Motion.li
+                          key={title.en}
+                          variants={VARIANTS.cardItem}
+                          className="flex items-center gap-4 p-5"
+                        >
+                          <div className="w-11 h-11 rounded-xl bg-green-50 flex items-center justify-center shrink-0">
+                            <Icon className="w-5 h-5 text-green-700" />
+                          </div>
+                          <div>
+                            <p className="font-semibold text-gray-900">
+                              {t(title)}
+                            </p>
+                            <p className="text-sm text-gray-600">{t(desc)}</p>
+                          </div>
+                        </Motion.li>
+                      );
+                    })}
+                  </Motion.ul>
+                </div>
+              </section>
+
+              {/* ── K2 app ── */}
+              <section
+                id="k2"
+                className="py-16 px-4 bg-green-50/60 scroll-mt-24"
+              >
+                <div className="max-w-6xl mx-auto grid gap-10 md:grid-cols-2 items-center">
+                  <div>
+                    <SectionHeading
+                      eyebrow={t({ hi: "K2 ऐप", en: "K2 app" })}
+                      title={t({
+                        hi: "K2 ऐप की झलक",
+                        en: "A look at the K2 app",
+                      })}
+                      desc={t({
+                        hi: "K2 कृषि कुटुंब का ऐप है, जहाँ FPO और कृषि कारोबार अपना काम सँभालते हैं। उपज बेचने के लिए ऐप ज़रूरी नहीं है।",
+                        en: "K2 is Krishi Kutumb’s app, where FPOs and agri businesses manage their work. You do not need it to sell produce.",
+                      })}
+                    />
+                    <Button
+                      asMotion
+                      whileHover={PRESETS.hover.scaleSlight}
+                      whileTap={PRESETS.tap.scaleDown}
+                      onClick={(e) => goRegister(e, "k2")}
+                      className="inline-flex items-center gap-2"
+                    >
+                      <Smartphone className="w-4 h-4" />
+                      {t({
+                        hi: "K2 के बारे में जानना है",
+                        en: "I want to explore K2",
+                      })}
+                    </Button>
+                  </div>
+                  <Motion.ul
+                    className="grid grid-cols-1 sm:grid-cols-[1.7fr_1fr] gap-6 items-end"
+                    aria-label="K2 app screens"
+                    variants={VARIANTS.cardContainer}
+                    initial="hidden"
+                    whileInView="visible"
+                    viewport={PRESETS.viewportSmall}
+                  >
+                    {SCREENS.map((s) => (
+                      <Motion.li
+                        key={s.src}
+                        variants={VARIANTS.cardItem}
+                        className="text-center"
+                      >
+                        <img
+                          src={s.src}
+                          alt={`K2: ${s.en}`}
+                          loading="lazy"
+                          className="mx-auto max-h-[26rem] w-full object-contain drop-shadow-md"
+                        />
+                        <p className="mt-3 text-sm font-medium text-gray-700">
+                          {t(s)}
+                        </p>
+                      </Motion.li>
+                    ))}
+                  </Motion.ul>
+                </div>
+              </section>
+
+              {/* ── FAQ ── */}
+              <section id="faq" className="py-16 px-4 bg-white scroll-mt-24">
+                <div className="max-w-3xl mx-auto">
+                  <SectionHeading
+                    center
+                    eyebrow={t({ hi: "सवाल", en: "Questions" })}
+                    title={t({ hi: "आम सवाल", en: "Common questions" })}
+                  />
+                  <div className="space-y-3">
+                    {FAQS.map((f, i) => {
+                      const open = openFaq === i;
+                      return (
+                        <div
+                          key={f.q.en}
+                          className="rounded-2xl border border-gray-200 bg-white"
+                        >
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            onClick={() => setOpenFaq(open ? null : i)}
+                            className="flex w-full items-center justify-between gap-4 p-5 text-left font-semibold text-gray-900"
+                          >
+                            {t(f.q)}
+                            <ChevronDown
+                              className={cn(
+                                "w-5 h-5 shrink-0 text-green-700 transition-transform",
+                                open && "rotate-180",
+                              )}
+                            />
+                          </button>
+                          {open && (
+                            <Motion.p
+                              variants={VARIANTS.slideDown}
+                              initial="hidden"
+                              animate="visible"
+                              className="px-5 pb-5 text-gray-600"
+                            >
+                              {t(f.a)}
+                            </Motion.p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
         </>
       )}
 

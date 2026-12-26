@@ -1,7 +1,10 @@
 // ─── Events ───────────────────────────────────────────────────────────────────
 export const EVENTS_ENDPOINTS = {
-  // POST — Swadeshi Mela registration (public, login nahi chahiye)
+  // POST — naya registration (public). GET — list (?registrationType=&limit=&offset=)
   SWADESHI_MELA_REGISTRATIONS: `/k2uApi/references/swadeshi-mela/registrations/`,
+  // PATCH / DELETE — ek registration
+  SWADESHI_MELA_REGISTRATION: (id) =>
+    `/k2uApi/references/swadeshi-mela/registrations/${id}/`,
 };
 
 // Backend ke registrationType choices.
